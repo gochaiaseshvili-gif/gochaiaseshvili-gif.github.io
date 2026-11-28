@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#dfe5f5" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Bubble Shooter</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body data-theme="lavender">
+  <div id="app-shell" class="app-shell">
+    <!-- Top safe area spacer (status bar / optional top ad margin) -->
+    <div class="safe-top-spacer" aria-hidden="true"></div>
+
+    <!-- Compact Top HUD -->
+    <header class="hud" aria-label="Game HUD">
+      <div class="hud-stats">
+        <div class="stat-pill">
+          <span class="stat-label">SCORE</span>
+          <span id="hud-score" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">BEST</span>
+          <span id="hud-best" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill stat-pill--round">
+          <span id="hud-round-label" class="stat-label">ROUND</span>
+          <span id="hud-round" class="stat-value">1</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-theme" class="icon-btn" type="button" aria-label="Change Theme" title="Themes">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <circle cx="9.5" cy="9.5" r="1.2" fill="currentColor"></circle>
+            <circle cx="14.5" cy="9.5" r="1.2" fill="currentColor"></circle>
+            <circle cx="8.5" cy="14" r="1.2" fill="currentColor"></circle>
+            <path d="M14.5 14.5a2.2 2.2 0 1 0 3 2"></path>
+          </svg>
+        </button>
+
+        <button id="btn-sound" class="icon-btn" type="button" aria-label="Toggle Sound" title="Toggle Sound">
+          <svg id="icon-sound-on" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+
+        <button id="btn-restart" class="icon-btn" type="button" aria-label="Restart Game" title="Restart">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+            <polyline points="3 3 3 8 8 8"></polyline>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Playfield Stage -->
+    <main id="stage-wrap" class="stage-wrap">
+      <div id="board-frame" class="board-frame">
+        <canvas id="game-canvas" aria-label="Bubble Shooter Game Board"></canvas>
+
+        <!-- Start Overlay -->
+        <div id="overlay-start" class="overlay">
+          <div class="modal-card">
+            <div class="logo-bubbles" aria-hidden="true">
+              <span class="mini-orb orb-red"></span>
+              <span class="mini-orb orb-yellow"></span>
+              <span class="mini-orb orb-green"></span>
+              <span class="mini-orb orb-blue"></span>
+              <span class="mini-orb orb-violet"></span>
+            </div>
+            <h1 class="modal-title">Bubble Shooter</h1>
+            <p class="modal-subtitle">Match 3+, charge Power-Ups, trigger Fever x2, and drop bubbles into multiplier buckets!</p>
+
+            <!-- Mode Selector -->
+            <div class="mode-switch" role="tablist" aria-label="Game Mode">
+              <button id="mode-btn-stage" class="mode-btn is-active" type="button" role="tab" aria-selected="true">Stage Mode</button>
+              <button id="mode-btn-endless" class="mode-btn" type="button" role="tab" aria-selected="false">Endless Arcade</button>
+            </div>
+
+            <!-- Difficulty Selector -->
+            <div class="diff-section" aria-label="Difficulty">
+              <div class="diff-switch" role="radiogroup" aria-label="Difficulty Level">
+                <button class="diff-btn" type="button" data-diff="casual" aria-checked="false">Casual</button>
+                <button class="diff-btn" type="button" data-diff="easy" aria-checked="false">Easy</button>
+                <button class="diff-btn is-active" type="button" data-diff="medium" aria-checked="true">Medium</button>
+                <button class="diff-btn" type="button" data-diff="hard" aria-checked="false">Hard</button>
+              </div>
+              <p id="diff-desc" class="diff-desc">Balanced pace &bull; 4–6 colors &bull; 1.2x Score</p>
+            </div>
+
+            <div class="modal-meta">
+              <div class="meta-item">
+                <span class="meta-k">Best Score</span>
+                <span id="start-best-score" class="meta-v">0</span>
+              </div>
+              <div class="meta-item">
+                <span id="start-second-label" class="meta-k">Top Round</span>
+                <span id="start-best-round" class="meta-v">1</span>
+              </div>
+            </div>
+
+            <button id="btn-play" class="primary-btn" type="button">PLAY NOW</button>
+            <p class="hint-text">Tap shooter or NEXT to change color &bull; Drag below launcher to cancel &bull; Tap Power-Up when charged</p>
+          </div>
+        </div>
+
+        <!-- Theme Picker Overlay -->
+        <div id="overlay-themes" class="overlay hidden">
+          <div class="modal-card modal-card--compact">
+            <h2 class="modal-title modal-title--sm">Board Themes</h2>
+            <p class="modal-subtitle">Unlock new atmospheres as you clear rounds &amp; score higher!</p>
+            <div id="theme-grid" class="theme-grid"></div>
+            <button id="btn-close-themes" class="primary-btn" type="button">DONE</button>
+          </div>
+        </div>
+
+        <!-- Stage Clear Overlay -->
+        <div id="overlay-stage-clear" class="overlay hidden">
+          <div class="modal-card modal-card--celebrate">
+            <div class="badge-pill">STAGE CLEAR!</div>
+            <h2 id="clear-round-title" class="modal-title">Round 1 Complete</h2>
+            <p id="clear-bonus-text" class="bonus-line">+500 Stage Bonus</p>
+            <div class="modal-meta">
+              <div class="meta-item">
+                <span class="meta-k">Score</span>
+                <span id="clear-score" class="meta-v">0</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-k">Next Stage</span>
+                <span id="clear-next-round" class="meta-v">Round 2</span>
+              </div>
+            </div>
+            <button id="btn-next-stage" class="primary-btn" type="button">NEXT ROUND</button>
+          </div>
+        </div>
+
+        <!-- Game Over Overlay -->
+        <div id="overlay-game-over" class="overlay hidden">
+          <div class="modal-card modal-card--gameover">
+            <div id="gameover-new-best" class="badge-pill badge-pill--gold hidden">NEW BEST!</div>
+            <h2 class="modal-title">Game Over</h2>
+            <p class="modal-subtitle">The bubbles reached the danger line!</p>
+            <div class="modal-meta">
+              <div class="meta-item">
+                <span class="meta-k">Final Score</span>
+                <span id="over-score" class="meta-v">0</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-k">Best Score</span>
+                <span id="over-best" class="meta-v">0</span>
+              </div>
+              <div class="meta-item">
+                <span id="over-third-label" class="meta-k">Round</span>
+                <span id="over-round" class="meta-v">1</span>
+              </div>
+            </div>
+            <button id="btn-play-again" class="primary-btn" type="button">PLAY AGAIN</button>
+            <button id="btn-back-menu" class="secondary-btn" type="button">CHANGE MODE</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Reserved Ad-Safe Bottom Zone (keeps Android AdMob Banner clear of shooter/aim zone) -->
+    <div id="ad-safe-bottom" class="ad-safe-bottom" aria-hidden="true"></div>
+  </div>
+
+  <script src="js/bridge.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
