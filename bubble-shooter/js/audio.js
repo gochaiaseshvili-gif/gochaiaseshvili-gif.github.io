@@ -5,7 +5,8 @@
 (function (global) {
   "use strict";
 
-  const STORAGE_MUTE_KEY = "bs_muted_v1";
+  const STORAGE_MUTE_KEY = "com.iasegstudio.bubbleshooter.muted";
+  const LEGACY_MUTE_KEY = "bs_muted_v1";
 
   class SoundManager {
     constructor() {
@@ -16,7 +17,9 @@
 
     _loadMute() {
       try {
-        return global.localStorage.getItem(STORAGE_MUTE_KEY) === "1";
+        const val = global.localStorage.getItem(STORAGE_MUTE_KEY);
+        if (val !== null) return val === "1";
+        return global.localStorage.getItem(LEGACY_MUTE_KEY) === "1";
       } catch (_e) {
         return false;
       }
@@ -191,6 +194,16 @@
 
     rowDrop() {
       this._playTone({ type: "sine", freqStart: 175, freqEnd: 92, duration: 0.16, volume: 0.14 });
+    }
+
+    timerTick(lastSecond) {
+      this._playTone({
+        type: "triangle",
+        freqStart: lastSecond ? 1040 : 820,
+        freqEnd: lastSecond ? 880 : 680,
+        duration: 0.045,
+        volume: lastSecond ? 0.08 : 0.055
+      });
     }
 
     stageClear() {

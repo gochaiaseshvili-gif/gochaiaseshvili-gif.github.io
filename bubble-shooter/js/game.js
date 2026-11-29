@@ -21,38 +21,28 @@
   const BUCKET_MULTS = [2, 3, 5, 3, 2];
 
   const STORAGE_KEYS = {
-    bestScore: "bs_best_score_v1",
-    bestRound: "bs_best_round_v1",
-    endlessBest: "bs_endless_best_v1",
-    endlessWaves: "bs_endless_waves_v1",
-    theme: "bs_theme_v1",
-    difficulty: "bs_difficulty_v1"
+    bestScore: "com.iasegstudio.bubbleshooter.bestScore",
+    bestRound: "com.iasegstudio.bubbleshooter.bestRound",
+    endlessBest: "com.iasegstudio.bubbleshooter.endlessBest",
+    endlessWaves: "com.iasegstudio.bubbleshooter.endlessWaves",
+    theme: "com.iasegstudio.bubbleshooter.theme",
+    difficulty: "com.iasegstudio.bubbleshooter.difficulty",
+    playerName: "com.iasegstudio.bubbleshooter.playerName",
+    nameAsked: "com.iasegstudio.bubbleshooter.nameAsked"
   };
 
   const DIFFICULTIES = {
-    casual: {
-      id: "casual",
-      label: "Casual",
-      desc: "Relaxed • 4 colors • 8 shots/drop • Fast power-ups",
-      maxColors: 4,
-      startColors: 4,
-      rowOffset: -1,
-      shotsBase: 8,
-      shotsMin: 7,
-      iceRate: 0,
-      stoneRate: 0,
-      powerChargeMax: 2,
-      scoreMult: 1.0
-    },
     easy: {
       id: "easy",
       label: "Easy",
-      desc: "Friendly • 4–5 colors • 7 shots/drop • Light obstacles",
+      desc: "70s timer • Slow ceiling drop • 4–5 colors",
       maxColors: 5,
       startColors: 4,
       rowOffset: 0,
       shotsBase: 7,
       shotsMin: 6,
+      roundTimeSec: 70,
+      dropIntervalSec: 22,
       iceRate: 0.04,
       stoneRate: 0.02,
       powerChargeMax: 3,
@@ -61,12 +51,14 @@
     medium: {
       id: "medium",
       label: "Medium",
-      desc: "Balanced • 4–6 colors • 4–6 shots/drop • 1.2x Score",
+      desc: "60s timer • Balanced drop • 1.2x Score",
       maxColors: 6,
       startColors: 4,
       rowOffset: 0,
-      shotsBase: 6,
+      shotsBase: 5,
       shotsMin: 4,
+      roundTimeSec: 60,
+      dropIntervalSec: 13,
       iceRate: 0.085,
       stoneRate: 0.045,
       powerChargeMax: 3,
@@ -75,12 +67,14 @@
     hard: {
       id: "hard",
       label: "Hard",
-      desc: "Intense • 5–6 colors • 3–4 shots/drop • 1.5x Score",
+      desc: "50s timer • Fast drop • 1.5x Score",
       maxColors: 6,
       startColors: 5,
       rowOffset: 1,
-      shotsBase: 4,
+      shotsBase: 3,
       shotsMin: 3,
+      roundTimeSec: 50,
+      dropIntervalSec: 7.5,
       iceRate: 0.13,
       stoneRate: 0.075,
       powerChargeMax: 4,
@@ -98,6 +92,7 @@
       this.elBest = document.getElementById("hud-best");
       this.elRound = document.getElementById("hud-round");
       this.elRoundLabel = document.getElementById("hud-round-label");
+      this.btnLang = document.getElementById("btn-lang");
       this.btnTheme = document.getElementById("btn-theme");
       this.btnSound = document.getElementById("btn-sound");
       this.iconSoundOn = document.getElementById("icon-sound-on");
@@ -105,14 +100,31 @@
       this.btnRestart = document.getElementById("btn-restart");
 
       // Overlays
+      this.overlayName = document.getElementById("overlay-name");
+      this.inputPlayerName = document.getElementById("input-player-name");
+      this.btnSaveName = document.getElementById("btn-save-name");
+      this.btnSkipName = document.getElementById("btn-skip-name");
+      this.btnPlayerGreeting = document.getElementById("btn-player-greeting");
+      this.elClearPraise = document.getElementById("clear-praise");
+
       this.overlayStart = document.getElementById("overlay-start");
       this.overlayThemes = document.getElementById("overlay-themes");
+      this.overlayLang = document.getElementById("overlay-lang");
       this.overlayStageClear = document.getElementById("overlay-stage-clear");
+      this.overlayReward = document.getElementById("overlay-reward");
       this.overlayGameOver = document.getElementById("overlay-game-over");
+      this.elLangGrid = document.getElementById("lang-grid");
+
+      this.btnDoubleBonus = document.getElementById("btn-double-bonus");
+      this.btnReviveAd = document.getElementById("btn-revive-ad");
+      this.elRewardTitle = document.getElementById("reward-title");
+      this.elRewardDesc = document.getElementById("reward-desc");
+      this.btnRewardWatch = document.getElementById("btn-reward-watch");
+      this.btnRewardCancel = document.getElementById("btn-reward-cancel");
 
       this.modeBtnStage = document.getElementById("mode-btn-stage");
       this.modeBtnEndless = document.getElementById("mode-btn-endless");
-      this.diffBtns = Array.from(document.querySelectorAll(".diff-btn"));
+      this.diffBtns = Array.from(document.querySelectorAll(".diff-btn, .hud-diff-btn"));
       this.elDiffDesc = document.getElementById("diff-desc");
       this.elStartBestScore = document.getElementById("start-best-score");
       this.elStartSecondLabel = document.getElementById("start-second-label");
@@ -128,6 +140,7 @@
       this.elOverRound = document.getElementById("over-round");
       this.elOverThirdLabel = document.getElementById("over-third-label");
       this.elOverNewBest = document.getElementById("gameover-new-best");
+      this.elOverReason = document.getElementById("over-reason");
 
       this.sound = new global.SoundManager();
       this.renderer = new global.BubbleRenderer(this.canvas);
@@ -139,10 +152,12 @@
       this.bestRound = this._loadInt(STORAGE_KEYS.bestRound, 1);
       this.endlessBest = this._loadInt(STORAGE_KEYS.endlessBest, 0);
       this.endlessWavesBest = this._loadInt(STORAGE_KEYS.endlessWaves, 1);
-      this.themeId = this._loadString(STORAGE_KEYS.theme, "lavender");
-      if (!this.themes[this.themeId]) this.themeId = "lavender";
+      this.themeId = this._loadString(STORAGE_KEYS.theme, "ocean");
+      if (!this.themes[this.themeId]) this.themeId = "ocean";
       this.difficultyId = this._loadString(STORAGE_KEYS.difficulty, "medium");
       if (!DIFFICULTIES[this.difficultyId]) this.difficultyId = "medium";
+      this.playerName = this._loadString(STORAGE_KEYS.playerName, "").trim();
+      this.nameAsked = this._loadString(STORAGE_KEYS.nameAsked, "") === "1";
 
       // Game mode & state
       this.gameMode = "stage"; // "stage" | "endless"
@@ -157,17 +172,27 @@
       this.visualCeilingY = 0;
       this.shotsPerDrop = 6;
       this.shotsUntilDrop = 6;
+      this.roundTimeMax = 50;
+      this.roundTimeLeft = 50;
+      this.dropIntervalSec = 13;
+      this.dropTimer = 13;
       this.comboCount = 0;
       this.comboStreak = 0;
       this.feverShots = 0;
       this.nearDanger = false;
 
-      // Power-ups
+      // Power-ups & Rewarded Ad State
       this.powerCharge = 0;
       this.powerChargeMax = 3;
       this.powerCycleIdx = 0;
       this.readyPowerType = POWER_CYCLE[0];
       this.activeSpecial = null; // null | "rainbow" | "bomb" | "lightning" | "fireball"
+      this.swapsLeft = 5;
+      this.reviveUsedThisRun = false;
+      this.doubleBonusClaimed = false;
+      this.lastStageBonus = 0;
+      this.pendingRewardOffer = null; // "swaps" | "powerup"
+      this.isWatchingRewardAd = false;
 
       this.activeColor = 0;
       this.nextColor = 1;
@@ -191,8 +216,11 @@
       this.particles = [];
       this.popRings = [];
       this.lightningBeams = [];
+      this.shotTrail = [];
       this.fallingBubbles = [];
       this.floatTexts = [];
+      this.glintCooldown = 0.8;
+      this._scorePopTimer = null;
       this.shakeTime = 0;
       this.shakeDuration = 0.2;
       this.shakeIntensity = 0;
@@ -209,10 +237,12 @@
 
       this._stageClearTimer = null;
       this._gameOverTimer = null;
+      this._celebrationTimers = [];
       this._lastFrameTime = 0;
 
       this._applyTheme(this.themeId);
       this._syncDifficultyUI();
+      this._applyTranslations();
       this._bindUI();
       this._bindPointerEvents();
       this._syncSoundIcon();
@@ -221,6 +251,13 @@
       this._setupRound(1);
       this._updateHUD();
       this._updateStartModal();
+      this._syncPlayerGreeting();
+
+      // Ask for player's name on very first launch
+      if (!this.nameAsked && !this.playerName && this.overlayName) {
+        this.overlayStart.classList.add("hidden");
+        this.overlayName.classList.remove("hidden");
+      }
 
       this._lastFrameTime = performance.now();
       this._loop = this._loop.bind(this);
@@ -261,11 +298,7 @@
        UI, Mode Switcher & Unlockable Themes
        ======================================================================== */
 
-    _isThemeUnlocked(id) {
-      const topScore = Math.max(this.bestScore, this.endlessBest);
-      if (id === "lavender" || id === "ocean") return true;
-      if (id === "sunset") return this.bestRound >= 2 || topScore >= 1000;
-      if (id === "midnight") return this.bestRound >= 3 || topScore >= 2500;
+    _isThemeUnlocked(_id) {
       return true;
     }
 
@@ -284,7 +317,7 @@
 
     _renderThemePicker() {
       this.elThemeGrid.innerHTML = "";
-      const ids = ["lavender", "ocean", "sunset", "midnight"];
+      const ids = ["ocean", "lavender", "sunset", "midnight"];
       ids.forEach((id) => {
         const t = this.themes[id];
         const unlocked = this._isThemeUnlocked(id);
@@ -311,6 +344,38 @@
       this.btnSound.addEventListener("click", () => {
         this.sound.toggleMute();
         this._syncSoundIcon();
+      });
+
+      this.btnSaveName.addEventListener("click", () => {
+        this._finishNamePrompt(true);
+      });
+
+      this.btnSkipName.addEventListener("click", () => {
+        this._finishNamePrompt(false);
+      });
+
+      this.inputPlayerName.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          this._finishNamePrompt(true);
+        }
+      });
+
+      this.btnPlayerGreeting.addEventListener("click", () => {
+        this.inputPlayerName.value = this.playerName;
+        this.overlayStart.classList.add("hidden");
+        this.overlayName.classList.remove("hidden");
+        setTimeout(() => this.inputPlayerName.focus(), 60);
+      });
+
+      this.btnLang.addEventListener("click", () => {
+        this.sound.unlock();
+        this._renderLangPicker();
+        this.overlayLang.classList.remove("hidden");
+      });
+
+      document.getElementById("btn-close-lang").addEventListener("click", () => {
+        this.overlayLang.classList.add("hidden");
       });
 
       this.btnTheme.addEventListener("click", () => {
@@ -350,11 +415,16 @@
         btn.addEventListener("click", () => {
           const id = btn.getAttribute("data-diff");
           if (!DIFFICULTIES[id]) return;
+          const changed = this.difficultyId !== id;
           this.difficultyId = id;
           this._saveString(STORAGE_KEYS.difficulty, id);
           this._syncDifficultyUI();
+          this.sound.unlock();
+          if (changed) this.sound.swap();
           if (this.mode === "start") {
             this._setupRound(1);
+          } else if (changed) {
+            this.startNewGame();
           }
         });
       });
@@ -367,6 +437,55 @@
       document.getElementById("btn-next-stage").addEventListener("click", () => {
         this.sound.unlock();
         this._startNextRound();
+      });
+
+      this.btnDoubleBonus.addEventListener("click", () => {
+        if (this.doubleBonusClaimed || this.isWatchingRewardAd) return;
+        this.sound.unlock();
+        this._watchRewardedAd("double_bonus", this.btnDoubleBonus, () => {
+          this.doubleBonusClaimed = true;
+          this._addScore(this.lastStageBonus);
+          this.elClearBonus.textContent = `+${(this.lastStageBonus * 2).toLocaleString()} (2x Bonus Claimed!)`;
+          this.elClearScore.textContent = this.score.toLocaleString();
+          this.btnDoubleBonus.textContent = "✓ 2x BONUS CLAIMED!";
+          this.btnDoubleBonus.disabled = true;
+          this.sound.stageClear();
+        });
+      });
+
+      this.btnReviveAd.addEventListener("click", () => {
+        if (this.reviveUsedThisRun || this.isWatchingRewardAd) return;
+        this.sound.unlock();
+        this._watchRewardedAd("revive", this.btnReviveAd, () => {
+          this._applyReviveContinue();
+        });
+      });
+
+      this.btnRewardWatch.addEventListener("click", () => {
+        if (!this.pendingRewardOffer || this.isWatchingRewardAd) return;
+        this.sound.unlock();
+        const offer = this.pendingRewardOffer;
+        this._watchRewardedAd(offer, this.btnRewardWatch, () => {
+          this.overlayReward.classList.add("hidden");
+          this.pendingRewardOffer = null;
+          if (offer === "swaps") {
+            this.swapsLeft += 5;
+            this.sound.powerUpArm();
+            this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.45, "+5 SWAPS!", "#10b981", 26, true);
+          } else if (offer === "powerup") {
+            this.powerCharge = this.powerChargeMax;
+            this.activeSpecial = this.readyPowerType;
+            this.swapAnim = 1.0;
+            this.sound.powerUpArm();
+            this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.45, this.readyPowerType.toUpperCase() + " READY!", "#f59e0b", 26, true);
+          }
+        });
+      });
+
+      this.btnRewardCancel.addEventListener("click", () => {
+        if (this.isWatchingRewardAd) return;
+        this.overlayReward.classList.add("hidden");
+        this.pendingRewardOffer = null;
       });
 
       document.getElementById("btn-play-again").addEventListener("click", () => {
@@ -388,6 +507,105 @@
       });
     }
 
+    _finishNamePrompt(save) {
+      if (save && this.inputPlayerName) {
+        const cleaned = this.inputPlayerName.value.trim().slice(0, 18);
+        this.playerName = cleaned;
+        this._saveString(STORAGE_KEYS.playerName, cleaned);
+      }
+      this.nameAsked = true;
+      this._saveString(STORAGE_KEYS.nameAsked, "1");
+      this.overlayName.classList.add("hidden");
+      if (this.mode === "start") {
+        this.overlayStart.classList.remove("hidden");
+      }
+      this._syncPlayerGreeting();
+    }
+
+    _syncPlayerGreeting() {
+      if (!this.btnPlayerGreeting) return;
+      if (this.playerName) {
+        this.btnPlayerGreeting.textContent = this._t("hiPlayer", { name: this.playerName });
+        this.btnPlayerGreeting.classList.remove("hidden");
+      } else {
+        this.btnPlayerGreeting.classList.add("hidden");
+      }
+    }
+
+    _t(key, params) {
+      return global.BubbleI18n ? global.BubbleI18n.t(key, params) : key;
+    }
+
+    _renderLangPicker() {
+      if (!this.elLangGrid || !global.BubbleI18n) return;
+      const cur = global.BubbleI18n.getLang();
+      this.elLangGrid.innerHTML = "";
+      global.BubbleI18n.languages.forEach((lang) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "lang-card" + (lang.code === cur ? " is-selected" : "");
+        btn.innerHTML = `<span>${lang.flag}</span><span>${lang.label}</span>`;
+        btn.addEventListener("click", () => {
+          this.sound.unlock();
+          this.sound.swap();
+          global.BubbleI18n.setLang(lang.code);
+          this._applyTranslations();
+          this._renderLangPicker();
+        });
+        this.elLangGrid.appendChild(btn);
+      });
+    }
+
+    _applyTranslations() {
+      const t = (k, p) => this._t(k, p);
+      const setText = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      };
+      setText("lbl-score", t("score"));
+      setText("lbl-best", t("best"));
+      setText("hud-round-label", this.gameMode === "endless" ? t("wave") : t("round"));
+      setText("mode-btn-stage", t("stageMode"));
+      setText("mode-btn-endless", t("endlessMode"));
+      setText("btn-play", t("playNow"));
+      setText("themes-title", t("themesTitle"));
+      setText("themes-sub", t("themesSub"));
+      setText("btn-close-themes", t("done"));
+      setText("lang-title", t("langTitle"));
+      setText("lang-sub", t("langSub"));
+      setText("btn-close-lang", t("done"));
+      setText("name-title", t("nameTitle"));
+      setText("name-sub", t("nameSub"));
+      setText("btn-save-name", t("nameContinue"));
+      setText("btn-skip-name", t("nameSkip"));
+      if (this.inputPlayerName) this.inputPlayerName.placeholder = t("namePlaceholder");
+      this._syncPlayerGreeting();
+      setText("btn-next-stage", t("nextRound"));
+      setText("btn-play-again", t("playAgain"));
+      setText("btn-back-menu", t("changeMode"));
+      setText("btn-reward-cancel", t("noThanks"));
+      setText("reward-badge", t("freeBoost"));
+      setText("gameover-new-best", t("newBest"));
+
+      const startSub = document.querySelector("#overlay-start .modal-subtitle");
+      if (startSub) startSub.textContent = t("startSub");
+      const hint = document.querySelector("#overlay-start .hint-text");
+      if (hint) hint.textContent = t("hintText");
+      const clearBadge = document.querySelector("#overlay-stage-clear .badge-pill");
+      if (clearBadge) clearBadge.textContent = t("stageClearBadge");
+      const overTitle = document.querySelector("#overlay-game-over .modal-title");
+      if (overTitle) overTitle.textContent = t("gameOver");
+
+      // Update difficulty button labels & description
+      this.diffBtns.forEach((btn) => {
+        const id = btn.getAttribute("data-diff");
+        if (id) btn.textContent = t(id);
+      });
+      this._syncDifficultyUI();
+      this._updateStartModal();
+      this._updateHUD();
+    }
+
     _getDifficulty() {
       return DIFFICULTIES[this.difficultyId] || DIFFICULTIES.medium;
     }
@@ -400,7 +618,8 @@
         btn.setAttribute("aria-checked", active ? "true" : "false");
       });
       if (this.elDiffDesc) {
-        this.elDiffDesc.textContent = cfg.desc;
+        const descKey = cfg.id === "easy" ? "diffEasyDesc" : cfg.id === "hard" ? "diffHardDesc" : "diffMediumDesc";
+        this.elDiffDesc.textContent = this._t(descKey);
       }
     }
 
@@ -417,12 +636,12 @@
       const width = Math.max(260, Math.floor(rect.width));
       const height = Math.max(380, Math.floor(rect.height));
 
-      const horizontalPad = 8;
-      const maxPlayWidth = Math.min(width - horizontalPad * 2, height * 0.66);
-      const playWidth = Math.max(220, maxPlayWidth);
+      const horizontalPad = 4;
+      const maxPlayWidth = Math.min(width - horizontalPad * 2, height * 0.82);
+      const playWidth = Math.max(240, maxPlayWidth);
       const playLeft = (width - playWidth) / 2;
       const playRight = playLeft + playWidth;
-      const playTop = 6;
+      const playTop = 26;
 
       const diameter = playWidth / COLS;
       const radius = diameter / 2;
@@ -577,6 +796,10 @@
         clearTimeout(this._gameOverTimer);
         this._gameOverTimer = null;
       }
+      if (this._celebrationTimers && this._celebrationTimers.length > 0) {
+        this._celebrationTimers.forEach((id) => clearTimeout(id));
+        this._celebrationTimers = [];
+      }
     }
 
     startNewGame() {
@@ -584,6 +807,7 @@
       this.score = 0;
       this.round = 1;
       this.beatBestThisRun = false;
+      this.reviveUsedThisRun = false;
       this.mode = "playing";
       this._hideAllOverlays();
       this._setupRound(1);
@@ -613,6 +837,8 @@
       this.feverShots = 0;
       this.nearDanger = false;
       this.activeSpecial = null;
+      this.swapsLeft = 5;
+      this.doubleBonusClaimed = false;
       this.powerCharge = roundNum === 1 ? 1 : 0; // slight head-start on Round 1
       this.readyPowerType = POWER_CYCLE[this.powerCycleIdx % POWER_CYCLE.length];
 
@@ -623,6 +849,7 @@
       this.particles = [];
       this.popRings = [];
       this.lightningBeams = [];
+      this.shotTrail = [];
       this.fallingBubbles = [];
       this.floatTexts = [];
 
@@ -635,9 +862,14 @@
       const baseRows = isEndless ? 6 : Math.min(8, 5 + Math.floor((roundNum - 1) / 2));
       const initialRows = Math.max(4, Math.min(8, baseRows + diff.rowOffset));
 
-      const stageShots = Math.max(diff.shotsMin, diff.shotsBase - Math.floor((roundNum - 1) / 2));
-      this.shotsPerDrop = isEndless ? Math.max(diff.shotsMin, diff.shotsBase - 1) : stageShots;
+      const stageShots = Math.max(diff.shotsMin, diff.shotsBase - Math.floor((roundNum - 1) / 3));
+      this.shotsPerDrop = isEndless ? Math.max(diff.shotsMin, diff.shotsBase) : stageShots;
       this.shotsUntilDrop = this.shotsPerDrop;
+      // Round countdown timer (75s Easy / 50s Medium / 30s Hard) + synced ceiling drop interval
+      this.roundTimeMax = diff.roundTimeSec;
+      this.roundTimeLeft = this.roundTimeMax;
+      this.dropIntervalSec = Math.max(5.0, diff.dropIntervalSec - (roundNum - 1) * 0.45);
+      this.dropTimer = this.dropIntervalSec;
 
       const patternIndex = isEndless ? 0 : (roundNum - 1) % 6;
       const colorPool = [];
@@ -891,14 +1123,17 @@
     }
 
     /**
-     * Changes the shooter bubble color:
-     * Swaps with NEXT, or cycles to the next available board color if both match.
+     * Changes the shooter bubble color (5 free swaps per round; Watch Ad refills +5 swaps).
      */
     _changeShooterColor() {
       if (this.activeSpecial && this.activeSpecial !== "fireball") {
-        // Disarm special back to normal swap if tapped while armed
         this.activeSpecial = null;
       }
+      if (this.swapsLeft <= 0) {
+        this._openRewardOffer("swaps");
+        return;
+      }
+      this.swapsLeft -= 1;
       if (this.activeColor !== this.nextColor) {
         const tmp = this.activeColor;
         this.activeColor = this.nextColor;
@@ -921,7 +1156,10 @@
         this.sound.swap();
         return;
       }
-      if (this.powerCharge < this.powerChargeMax) return;
+      if (this.powerCharge < this.powerChargeMax) {
+        this._openRewardOffer("powerup");
+        return;
+      }
       this.activeSpecial = this.readyPowerType;
       this.swapAnim = 1.0;
       this.sound.powerUpArm();
@@ -933,6 +1171,78 @@
         18,
         false
       );
+    }
+
+    _openRewardOffer(type) {
+      if (this.mode !== "playing" || this.isWatchingRewardAd) return;
+      this.pendingRewardOffer = type;
+      if (type === "swaps") {
+        this.elRewardTitle.textContent = "Out of Color Swaps!";
+        this.elRewardDesc.textContent = "Watch a short video ad to get +5 free color swaps right now.";
+        this.btnRewardWatch.textContent = "▶ WATCH AD — +5 SWAPS";
+      } else {
+        const pName = this.readyPowerType.charAt(0).toUpperCase() + this.readyPowerType.slice(1);
+        this.elRewardTitle.textContent = `Instant ${pName} Orb!`;
+        this.elRewardDesc.textContent = `Watch a short video ad to charge & arm ${pName} immediately.`;
+        this.btnRewardWatch.textContent = `▶ WATCH AD — GET ${pName.toUpperCase()}`;
+      }
+      this.btnRewardWatch.disabled = false;
+      this.overlayReward.classList.remove("hidden");
+    }
+
+    _watchRewardedAd(rewardType, buttonEl, onGranted) {
+      this.isWatchingRewardAd = true;
+      const origText = buttonEl ? buttonEl.textContent : "";
+      if (buttonEl) {
+        buttonEl.disabled = true;
+        buttonEl.textContent = "LOADING AD...";
+      }
+      global.BubbleBridge.requestRewardedAd(rewardType, (granted) => {
+        this.isWatchingRewardAd = false;
+        if (buttonEl) {
+          buttonEl.disabled = false;
+          buttonEl.textContent = origText;
+        }
+        if (granted && typeof onGranted === "function") {
+          onGranted();
+        }
+      });
+    }
+
+    _applyReviveContinue() {
+      this.reviveUsedThisRun = true;
+      this._clearPendingTimers();
+      this._hideAllOverlays();
+      this.mode = "playing";
+
+      // Clear bottom 3 occupied rows with celebratory bursts
+      let clearedRows = 0;
+      for (let r = this.grid.length - 1; r >= 0 && clearedRows < 3; r--) {
+        const row = this.grid[r];
+        if (!row) continue;
+        let hadAny = false;
+        for (let c = 0; c < row.length; c++) {
+          if (row[c]) {
+            const pos = this.cellToXY(r, c);
+            this._spawnPopBurst(pos.x, pos.y, row[c].color);
+            row[c] = null;
+            hadAny = true;
+          }
+        }
+        if (hadAny) clearedRows++;
+      }
+
+      this.ceilingSteps = Math.max(0, this.ceilingSteps - 2);
+      this.roundTimeLeft = Math.max(20, Math.min(this.roundTimeMax, this.roundTimeLeft + 20));
+      this.dropTimer = this.dropIntervalSec;
+      this.shotsUntilDrop = this.shotsPerDrop;
+      this.nearDanger = false;
+
+      this._detachFloatingBubbles();
+      this._advanceShooterQueue(false);
+      this.sound.feverStart();
+      this._triggerShake(0.22, 5.5);
+      this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.42, "CONTINUED +20s!", "#10b981", 26, true);
     }
 
     /**
@@ -1179,6 +1489,25 @@
           s.y = p1.y + (p2.y - p1.y) * t;
           remaining = 0;
         }
+
+        // Spawn luminous comet trail behind flying bubble
+        const trailCol = s.special === "fireball"
+          ? "#fb923c"
+          : s.special === "lightning"
+            ? "#38bdf8"
+            : s.special === "bomb"
+              ? "#f87171"
+              : s.special === "rainbow"
+                ? "#c084fc"
+                : (this.palette[s.color] ? this.palette[s.color].core : "#ffffff");
+        this.shotTrail.push({
+          x: s.x,
+          y: s.y,
+          color: trailCol,
+          size: this.metrics.radius * 0.62,
+          life: 0.16,
+          maxLife: 0.16
+        });
 
         // Fireball pierces and incinerates bubbles along its path
         if (s.special === "fireball") {
@@ -1427,6 +1756,14 @@
         const popPoints = Math.round(cluster.length * 20 * comboMult * starMult * feverMult);
         this._addScore(popPoints);
 
+        // Reward fast combos / Endless clears with small bonus seconds
+        if (this.gameMode === "endless") {
+          const extraSec = this.comboCount >= 2 ? 4 : 2;
+          this.roundTimeLeft = Math.min(this.roundTimeMax, this.roundTimeLeft + extraSec);
+        } else if (this.comboCount >= 2 || dropped.length >= 4) {
+          this.roundTimeLeft = Math.min(this.roundTimeMax, this.roundTimeLeft + 2);
+        }
+
         this._spawnFloatText(
           centerPos.x,
           centerPos.y - 6,
@@ -1472,18 +1809,24 @@
         this.shotsUntilDrop -= 1;
 
         if (this.shotsUntilDrop <= 0) {
-          this.shotsUntilDrop = this.shotsPerDrop;
-          if (this.gameMode === "endless") {
-            this._insertEndlessTopRow();
-          } else {
-            this.ceilingSteps += 1;
-          }
-          this.sound.rowDrop();
-          this._triggerShake(0.16, 3.5);
+          this._triggerCeilingDrop();
         }
 
         this._postShotCheck(false, true);
       }
+    }
+
+    _triggerCeilingDrop() {
+      this.shotsUntilDrop = this.shotsPerDrop;
+      this.dropTimer = this.dropIntervalSec;
+      if (this.gameMode === "endless") {
+        this._insertEndlessTopRow();
+      } else {
+        this.ceilingSteps += 1;
+      }
+      this.sound.rowDrop();
+      this._triggerShake(0.16, 3.5);
+      this._checkDangerAndGameOver();
     }
 
     _dropAllRemainingStones() {
@@ -1657,20 +2000,69 @@
 
     _handleStageClear() {
       this.mode = "stage_clear";
-      const bonus = 500 * this.round;
+      const timeBonus = Math.max(0, Math.ceil(this.roundTimeLeft)) * 15;
+      const bonus = 500 * this.round + timeBonus;
+      this.lastStageBonus = bonus;
+      this.doubleBonusClaimed = false;
       this._addScore(bonus);
 
       this.sound.stageClear();
-      this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.38, "STAGE CLEAR!", "#10b981", 30, true);
-      this._spawnConfettiBurst();
+      const praiseText = global.BubbleI18n
+        ? global.BubbleI18n.getRoundPraise(this.round, this.playerName)
+        : this._t("calloutStageClear");
+
+      // Explosive 4-second bomb-burst celebration + multi-wave fireworks show!
+      const cx = this.metrics.launcherX;
+      const cy = this.metrics.height * 0.41;
+      this.floatTexts.push({
+        x: cx,
+        y: cy,
+        vy: -5,
+        text: praiseText,
+        color: "#fbbf24",
+        fontSize: 31,
+        isBanner: true,
+        isExplosion: true,
+        life: 4.0,
+        maxLife: 4.0
+      });
+      this.popRings.push(
+        { x: cx, y: cy, startR: 16, endR: this.metrics.playWidth * 0.52, color: "#fbbf24", life: 0.55, maxLife: 0.55 },
+        { x: cx, y: cy, startR: 10, endR: this.metrics.playWidth * 0.36, color: "#ff3855", life: 0.40, maxLife: 0.40 }
+      );
+      this._triggerShake(0.26, 6);
+      this._spawnConfettiBurst(cx, cy, 56);
+
+      // Schedule 3 extra celebratory firework bursts across the sky during the 4 seconds
+      const fwSpots = [
+        { delay: 650,  x: this.metrics.playLeft + this.metrics.playWidth * 0.26, y: this.metrics.height * 0.28, count: 38, col: "#38bdf8" },
+        { delay: 1450, x: this.metrics.playLeft + this.metrics.playWidth * 0.74, y: this.metrics.height * 0.30, count: 38, col: "#c084fc" },
+        { delay: 2350, x: cx, y: this.metrics.height * 0.25, count: 52, col: "#fbbf24" }
+      ];
+      fwSpots.forEach((fw) => {
+        const tid = setTimeout(() => {
+          if (this.mode !== "stage_clear") return;
+          this._spawnConfettiBurst(fw.x, fw.y, fw.count);
+          this.popRings.push({ x: fw.x, y: fw.y, startR: 10, endR: this.metrics.playWidth * 0.34, color: fw.col, life: 0.44, maxLife: 0.44 });
+          this.sound.pop(3, 4);
+        }, fw.delay);
+        this._celebrationTimers.push(tid);
+      });
+
       global.BubbleBridge.onStageClear();
 
-      this.elClearTitle.textContent = `Round ${this.round} Complete`;
-      this.elClearBonus.textContent = `+${bonus.toLocaleString()} Stage Bonus`;
+      if (this.elClearPraise) {
+        this.elClearPraise.textContent = praiseText;
+        this.elClearPraise.classList.remove("hidden");
+      }
+      this.elClearTitle.textContent = this._t("roundComplete", { n: this.round });
+      this.elClearBonus.textContent = this._t("stageTimeBonus", { n: bonus.toLocaleString() });
       this.elClearScore.textContent = this.score.toLocaleString();
-      this.elClearNextRound.textContent = `Round ${this.round + 1}`;
+      this.elClearNextRound.textContent = this._t("roundLabel", { n: this.round + 1 });
+      this.btnDoubleBonus.disabled = false;
+      this.btnDoubleBonus.textContent = this._t("watchAd2x", { n: bonus.toLocaleString() });
 
-      const delayMs = this.fallingBubbles.length > 0 ? 960 : 680;
+      const delayMs = 3900;
       this._stageClearTimer = setTimeout(() => {
         if (this.mode === "stage_clear") {
           this.elClearScore.textContent = this.score.toLocaleString();
@@ -1679,7 +2071,7 @@
       }, delayMs);
     }
 
-    _handleGameOver() {
+    _handleGameOver(reasonText) {
       this.mode = "game_over";
       this.isAiming = false;
       this.trajectory = null;
@@ -1693,6 +2085,14 @@
       this.elOverThirdLabel.textContent = this.gameMode === "endless" ? "Wave" : "Round";
       this.elOverRound.textContent = String(this.round);
       this.elOverNewBest.classList.toggle("hidden", !this.beatBestThisRun);
+      if (this.elOverReason) {
+        this.elOverReason.textContent = reasonText || "The bubbles reached the danger line!";
+      }
+      if (this.btnReviveAd) {
+        this.btnReviveAd.classList.toggle("hidden", this.reviveUsedThisRun);
+        this.btnReviveAd.disabled = false;
+        this.btnReviveAd.textContent = "▶ WATCH AD — CONTINUE (+20s & CLEAR 3 ROWS)";
+      }
 
       this._gameOverTimer = setTimeout(() => {
         if (this.mode === "game_over") {
@@ -1721,32 +2121,42 @@
         this.elClearScore.textContent = this.score.toLocaleString();
       }
       this._updateHUD();
+      if (this.elScore) {
+        this.elScore.classList.add("is-pop");
+        if (this._scorePopTimer) clearTimeout(this._scorePopTimer);
+        this._scorePopTimer = setTimeout(() => {
+          this.elScore.classList.remove("is-pop");
+        }, 150);
+      }
     }
 
     _updateHUD() {
       const bestVal = this.gameMode === "endless" ? this.endlessBest : this.bestScore;
       this.elScore.textContent = this.score.toLocaleString();
       this.elBest.textContent = bestVal.toLocaleString();
-      this.elRoundLabel.textContent = this.gameMode === "endless" ? "WAVE" : "ROUND";
+      this.elRoundLabel.textContent = this.gameMode === "endless" ? this._t("wave") : this._t("round");
       this.elRound.textContent = String(this.round);
     }
 
     _updateStartModal() {
       if (this.gameMode === "endless") {
         this.elStartBestScore.textContent = this.endlessBest.toLocaleString();
-        this.elStartSecondLabel.textContent = "Top Wave";
+        this.elStartSecondLabel.textContent = this._t("topWave");
         this.elStartBestRound.textContent = String(this.endlessWavesBest);
       } else {
         this.elStartBestScore.textContent = this.bestScore.toLocaleString();
-        this.elStartSecondLabel.textContent = "Top Round";
+        this.elStartSecondLabel.textContent = this._t("topRound");
         this.elStartBestRound.textContent = String(this.bestRound);
       }
     }
 
     _hideAllOverlays() {
+      if (this.overlayName) this.overlayName.classList.add("hidden");
       this.overlayStart.classList.add("hidden");
       this.overlayThemes.classList.add("hidden");
+      if (this.overlayLang) this.overlayLang.classList.add("hidden");
       this.overlayStageClear.classList.add("hidden");
+      this.overlayReward.classList.add("hidden");
       this.overlayGameOver.classList.add("hidden");
     }
 
@@ -1760,16 +2170,19 @@
       this.popRings.push({
         x, y, startR: r * 0.55, endR: r * 1.65, color: pal.particle, life: 0.26, maxLife: 0.26
       });
-      for (let i = 0; i < 8; i++) {
-        const ang = (Math.PI * 2 * i) / 8 + (Math.random() - 0.5) * 0.45;
-        const spd = 75 + Math.random() * 140;
+      for (let i = 0; i < 9; i++) {
+        const ang = (Math.PI * 2 * i) / 9 + (Math.random() - 0.5) * 0.45;
+        const spd = 80 + Math.random() * 145;
+        const isStar = i % 3 === 0;
         this.particles.push({
           x, y,
-          vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 20,
-          size: 3.2 + Math.random() * 3.4,
-          color: i % 3 === 0 ? pal.core : pal.particle,
-          highlight: true, gravity: 360,
-          life: 0.34 + Math.random() * 0.2, maxLife: 0.54
+          vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 22,
+          size: isStar ? (5.2 + Math.random() * 3.4) : (3.2 + Math.random() * 3.2),
+          color: isStar ? "#ffffff" : (i % 2 === 0 ? pal.core : pal.particle),
+          highlight: !isStar,
+          star: isStar,
+          gravity: isStar ? 160 : 360,
+          life: 0.36 + Math.random() * 0.2, maxLife: 0.56
         });
       }
     }
@@ -1789,31 +2202,37 @@
       }
     }
 
-    _spawnConfettiBurst() {
-      const cx = this.metrics.launcherX;
-      const cy = this.metrics.height * 0.36;
-      for (let i = 0; i < 36; i++) {
+    _spawnConfettiBurst(originX, originY, count) {
+      const cx = originX !== undefined ? originX : this.metrics.launcherX;
+      const cy = originY !== undefined ? originY : this.metrics.height * 0.41;
+      const total = count || 48;
+      for (let i = 0; i < total; i++) {
         const pal = this.palette[i % this.palette.length];
-        const ang = Math.random() * Math.PI * 2;
-        const spd = 90 + Math.random() * 240;
+        const ang = (Math.PI * 2 * i) / total + (Math.random() - 0.5) * 0.25;
+        const spd = 110 + Math.random() * 280;
+        const isStar = i % 3 === 0;
         this.particles.push({
-          x: cx + (Math.random() - 0.5) * 50,
-          y: cy + (Math.random() - 0.5) * 30,
-          vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 90,
-          size: 3.5 + Math.random() * 3.5,
-          color: pal.particle, highlight: true, gravity: 420,
-          life: 0.75 + Math.random() * 0.45, maxLife: 1.2
+          x: cx + (Math.random() - 0.5) * 20,
+          y: cy + (Math.random() - 0.5) * 16,
+          vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 75,
+          size: isStar ? (6.2 + Math.random() * 4.2) : (3.6 + Math.random() * 3.8),
+          color: isStar ? "#fff8b8" : pal.particle,
+          highlight: !isStar,
+          star: isStar,
+          gravity: isStar ? 210 : 370,
+          life: 1.2 + Math.random() * 0.85, maxLife: 2.05
         });
       }
     }
 
-    _spawnFloatText(x, y, text, color, fontSize, isBanner) {
+    _spawnFloatText(x, y, text, color, fontSize, isBanner, customLife) {
       const pad = 54;
       const clampedX = Math.max(this.metrics.playLeft + pad, Math.min(this.metrics.playRight - pad, x));
+      const dur = customLife || (isBanner ? 1.15 : 0.78);
       this.floatTexts.push({
-        x: clampedX, y, vy: isBanner ? -38 : -54,
+        x: clampedX, y, vy: customLife ? -14 : (isBanner ? -38 : -54),
         text, color, fontSize, isBanner,
-        life: isBanner ? 1.05 : 0.78, maxLife: isBanner ? 1.05 : 0.78
+        life: dur, maxLife: dur
       });
     }
 
@@ -1844,6 +2263,7 @@
           const cell = row[c];
           if (!cell) continue;
           if (cell.popAnim > 0) cell.popAnim = Math.max(0, cell.popAnim - dt * 5.2);
+          if (cell.glint > 0) cell.glint = Math.max(0, cell.glint - dt * 2.2);
           if (cell.ox) {
             cell.ox *= rippleDecay;
             if (Math.abs(cell.ox) < 0.08) cell.ox = 0;
@@ -1857,6 +2277,54 @@
 
       if (this.swapAnim > 0) this.swapAnim = Math.max(0, this.swapAnim - dt * 5.5);
       if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
+
+      // Round Countdown Timer (70s Easy / 60s Medium / 50s Hard) + Synced Ceiling Drop
+      const themeModalOpen = this.overlayThemes && !this.overlayThemes.classList.contains("hidden");
+      const langModalOpen = this.overlayLang && !this.overlayLang.classList.contains("hidden");
+      const rewardModalOpen = this.overlayReward && !this.overlayReward.classList.contains("hidden");
+      if (this.mode === "playing" && !themeModalOpen && !langModalOpen && !rewardModalOpen && !this.isWatchingRewardAd) {
+        const prevSec = Math.ceil(this.roundTimeLeft);
+        this.roundTimeLeft = Math.max(0, this.roundTimeLeft - dt);
+        const curSec = Math.ceil(this.roundTimeLeft);
+        if (curSec !== prevSec && curSec >= 1 && curSec <= 5) {
+          this.sound.timerTick(curSec === 1);
+        }
+
+        if (this.roundTimeLeft <= 0) {
+          this._handleGameOver("Time's up! Clear the board before the timer runs out.");
+          return;
+        }
+
+        if (!this.shot && this.dropIntervalSec > 0) {
+          this.dropTimer -= dt;
+          if (this.dropTimer <= 0) {
+            this._triggerCeilingDrop();
+          }
+        }
+      }
+
+      // Periodic idle crystal glint on a random bubble
+      this.glintCooldown -= dt;
+      if (this.glintCooldown <= 0) {
+        this.glintCooldown = 0.85 + Math.random() * 0.9;
+        const occupied = [];
+        for (let r = 0; r < this.grid.length; r++) {
+          const row = this.grid[r];
+          if (!row) continue;
+          for (let c = 0; c < row.length; c++) {
+            if (row[c] && row[c].obstacle !== "stone") occupied.push(row[c]);
+          }
+        }
+        if (occupied.length > 0) {
+          occupied[Math.floor(Math.random() * occupied.length)].glint = 1.0;
+        }
+      }
+
+      // Decay comet flight trail
+      for (let i = this.shotTrail.length - 1; i >= 0; i--) {
+        this.shotTrail[i].life -= dt;
+        if (this.shotTrail[i].life <= 0) this.shotTrail.splice(i, 1);
+      }
 
       // Decay bucket flashes
       for (let i = 0; i < this.buckets.length; i++) {

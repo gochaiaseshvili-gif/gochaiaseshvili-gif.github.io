@@ -2,11 +2,13 @@
  * Android Studio WebView Bridge Hooks (com.iasegstudio.bubbleshooter)
  * Safely invokes optional native methods exposed via:
  *   webView.addJavascriptInterface(AndroidBridge(this), "AndroidBridge")
+ * Includes Rewarded Ad request/callback flow with local browser preview fallback.
  */
 (function (global) {
   "use strict";
 
   const PACKAGE_ID = "com.iasegstudio.bubbleshooter";
+  let pendingRewardCallback = null;
 
   function safeCall(methodName, arg) {
     try {
@@ -59,12 +61,100 @@
     },
 
     /**
-     * Optional helper Android can invoke after an AdMob Rewarded Ad completes
-     * to grant a power-up ("rainbow" | "bomb" | "lightning" | "fireball").
+     * Requests a native Android AdMob Rewarded Ad.
+     * In browser preview (no AndroidBridge), simulates a short ad completion so flows can be tested locally.
+     * @param {string} rewardType - "revive" | "swaps" | "powerup" | "double_bonus"
+     * @param {function(boolean)} callback - receives true if reward granted
      */
+    requestRewardedAd(rewardType, callback) {
+      pendingRewardCallback = typeof callback === "function" ? callback : null;
+      const invokedNative = safeCall("showRewardedAd", String(rewardType || "generic"));
+      if (!invokedNative) {
+        // Local browser simulation (0.8s)
+        setTimeout(() => {
+          this.onRewardedAdResult(rewardType, true);
+        }, 800);
+      }
+    },
+
+    /**
+     * Called by native Android MainActivity after Rewarded Ad finishes or is dismissed.
+     */
+    onRewardedAdResult(_rewardType, granted) {
+      const cb = pendingRewardCallback;
+      pendingRewardCallback = null;
+      if (cb) {
+        try {
+          cb(!!granted);
+        } catch (_err) {}
+      }
+    },
+
     grantRewardedPowerUp(type) {
       if (global.bubbleShooterApp && typeof global.bubbleShooterApp.grantPowerUp === "function") {
         global.bubbleShooterApp.grantPowerUp(type || "bomb");
+      }
+    },
+
+    /**
+     * Speaks celebratory praise out loud using native Android TTS when in WebView,
+     * or Web Speech API (speechSynthesis) in desktop/mobile browsers.
+     * Automatically falls back to phonetic Latin if a Georgian TTS voice isn't installed.
+     */
+    speakPraise(text, langCode) {
+      const clean = String(text || "").replace(/[^\p{L}\p{N}\s,!.'-]/gu, "").trim();
+      if (!clean) return;
+      const lang = String(langCode || "en");
+
+      // Prefer native Android TextToSpeech inside WebView
+      if (safeCall("speakPraise", clean + "|" + lang)) {
+        return;
+      }
+
+      // Phonetic Georgian -> Latin helper when OS lacks a Georgian TTS voice pack
+      const kaToLatin = (s) => {
+        const map = {
+          "ა":"a","ბ":"b","გ":"g","დ":"d","ე":"e","ვ":"v","ზ":"z","თ":"t","ი":"i","კ":"k","ლ":"l",
+          "მ":"m","ნ":"n","ო":"o","პ":"p","ჟ":"zh","რ":"r","ს":"s","ტ":"t","უ":"u","ფ":"f","ქ":"k",
+          "ღ":"gh","ყ":"q","შ":"sh","ჩ":"ch","ც":"ts","ძ":"dz","წ":"ts","ჭ":"ch","ხ":"kh","ჯ":"j","ჰ":"h"
+        };
+        return s.replace(/[\u10D0-\u10FA]/g, (ch) => map[ch] || ch);
+      };
+
+      // Browser Web Speech API fallback
+      try {
+        if (global.speechSynthesis && typeof global.SpeechSynthesisUtterance === "function") {
+          global.speechSynthesis.cancel();
+          const localeMap = {
+            en: "en-US", ka: "ka-GE", de: "de-DE", fr: "fr-FR",
+            es: "es-ES", it: "it-IT", pt: "pt-PT", nl: "nl-NL",
+            pl: "pl-PL", sv: "sv-SE", tr: "tr-TR", uk: "uk-UA",
+            ru: "ru-RU", ja: "ja-JP", ko: "ko-KR", ar: "ar-SA"
+          };
+          const targetLocale = localeMap[lang] || "en-US";
+          const voices = global.speechSynthesis.getVoices ? global.speechSynthesis.getVoices() : [];
+          const matchedVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(lang.toLowerCase()));
+
+          let speakText = clean;
+          const utter = new global.SpeechSynthesisUtterance();
+          if (matchedVoice) {
+            utter.voice = matchedVoice;
+            utter.lang = matchedVoice.lang;
+          } else if (/[\u10D0-\u10FA]/.test(clean)) {
+            // No Georgian voice installed on OS -> speak warmly in clear phonetic Latin ("Bravo, Gocha!")
+            speakText = kaToLatin(clean).replace(/qochagh/i, "Bravo");
+            utter.lang = "en-US";
+          } else {
+            utter.lang = targetLocale;
+          }
+
+          utter.text = speakText;
+          utter.rate = 0.96;
+          utter.pitch = 1.06;
+          global.speechSynthesis.speak(utter);
+        }
+      } catch (_err) {
+        // Ignore unsupported SpeechSynthesis
       }
     },
 

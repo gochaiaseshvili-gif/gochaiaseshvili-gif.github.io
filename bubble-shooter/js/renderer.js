@@ -1,99 +1,122 @@
 /**
- * High-FPS 3D Glossy Canvas Renderer for Bubble Shooter
- * Supports 4 themes, offscreen-cached 3D spheres, Power-Ups (Rainbow, Bomb, Lightning, Fireball),
- * Obstacles (Ice, Stone, Star x2), Shockwave Ripples, and Drop Multiplier Buckets.
+ * High-FPS 3D Crystal Glossy Canvas Renderer for New Bubble Shooter
+ * Features:
+ * - Pre-rendered DPR-scaled crystal 3D bubble sprites with subsurface glass glow
+ * - Cached subtle honeycomb background pattern + drifting soft bokeh orbs + glass side rails
+ * - Sculpted 3D rotating cannon turret with color-matched glow + luminous pearl aim + ghost bubble
+ * - Comet flight trail, 4-point starburst sparkles, 3D arcade multiplier buckets with light beams
  */
 (function (global) {
   "use strict";
 
   const BUBBLE_PALETTE = [
-    { id: 0, name: "red",    core: "#ff8a96", mid: "#f01e3c", deep: "#8c061f", rim: "rgba(255, 195, 204, 0.55)", particle: "#ff3855" },
-    { id: 1, name: "blue",   core: "#75c8ff", mid: "#146eff", deep: "#082d8a", rim: "rgba(170, 224, 255, 0.58)", particle: "#2484ff" },
-    { id: 2, name: "green",  core: "#6ef7b2", mid: "#08b865", deep: "#02572e", rim: "rgba(176, 255, 214, 0.55)", particle: "#10cf74" },
-    { id: 3, name: "yellow", core: "#fff685", mid: "#f7b500", deep: "#9c5700", rim: "rgba(255, 248, 175, 0.62)", particle: "#ffca1a" },
-    { id: 4, name: "violet", core: "#ec9eff", mid: "#9e24ff", deep: "#4c058a", rim: "rgba(235, 188, 255, 0.56)", particle: "#b547ff" },
-    { id: 5, name: "cyan",   core: "#8efaff", mid: "#00bcd4", deep: "#00566b", rim: "rgba(190, 252, 255, 0.60)", particle: "#00d9f0" }
+    { id: 0, name: "red",    core: "#ff9aa4", mid: "#f01e3c", deep: "#7e041a", glow: "rgba(255, 72, 102, 0.42)", rim: "rgba(255, 205, 212, 0.65)", particle: "#ff3855" },
+    { id: 1, name: "blue",   core: "#85d0ff", mid: "#146eff", deep: "#06277a", glow: "rgba(38, 132, 255, 0.42)", rim: "rgba(182, 228, 255, 0.68)", particle: "#2484ff" },
+    { id: 2, name: "green",  core: "#7effbe", mid: "#07ba64", deep: "#014c28", glow: "rgba(16, 207, 116, 0.40)", rim: "rgba(186, 255, 220, 0.64)", particle: "#10cf74" },
+    { id: 3, name: "yellow", core: "#fff99c", mid: "#f7b500", deep: "#8f4d00", glow: "rgba(255, 198, 26, 0.44)", rim: "rgba(255, 250, 188, 0.72)", particle: "#ffca1a" },
+    { id: 4, name: "violet", core: "#f0adff", mid: "#9e24ff", deep: "#43047d", glow: "rgba(176, 68, 255, 0.42)", rim: "rgba(238, 198, 255, 0.66)", particle: "#b547ff" },
+    { id: 5, name: "cyan",   core: "#a6fbff", mid: "#00bcd4", deep: "#004c60", glow: "rgba(0, 214, 240, 0.42)",  rim: "rgba(202, 253, 255, 0.68)", particle: "#00d9f0" }
   ];
 
   const THEMES = {
     lavender: {
       id: "lavender",
-      name: "Soft Lavender",
-      swatch: "linear-gradient(135deg, #f2f4fb, #cfd7ec)",
-      bgTop: "#f2f4fb",
-      bgMid: "#e8edf8",
-      bgBot: "#dde4f5",
-      fieldFill: "rgba(255, 255, 255, 0.36)",
-      wallStroke: "rgba(110, 128, 174, 0.24)",
-      ceilTop: "#bcc6e0",
-      ceilMid: "#cdd6ec",
-      ceilBot: "#9aa7c9",
-      ceilLip: "#8896bd",
-      deckMid: "rgba(213, 222, 244, 0.62)",
-      deckBot: "rgba(202, 213, 238, 0.90)",
-      labelColor: "#536082",
-      ringFill: "rgba(255, 255, 255, 0.78)",
-      ringStroke: "rgba(114, 132, 178, 0.38)",
-      dark: false
+      name: "Crystal Lake",
+      photo: "assets/bg-lake.jpg",
+      swatch: "url('assets/bg-lake.jpg') center/cover",
+      bgTop: "#27637a",
+      bgMid: "#19485e",
+      bgBot: "#0e2d40",
+      fieldTop: "rgba(255, 255, 255, 0.0)",
+      fieldBot: "rgba(8, 28, 42, 0.10)",
+      hexStroke: "rgba(210, 244, 255, 0.025)",
+      bokehColors: ["rgba(255,255,255,0.22)", "rgba(164,236,248,0.16)", "rgba(216,196,255,0.14)"],
+      railLight: "rgba(200, 244, 255, 0.38)",
+      railDark: "rgba(6, 22, 36, 0.50)",
+      ceilTop: "#1a4d66",
+      ceilMid: "#22607d",
+      ceilBot: "#12364a",
+      ceilLip: "#67e8f9",
+      deckMid: "rgba(12, 40, 58, 0.68)",
+      deckBot: "rgba(8, 26, 40, 0.94)",
+      labelColor: "#d6f2ff",
+      ringFill: "rgba(14, 48, 68, 0.84)",
+      ringStroke: "rgba(165, 232, 252, 0.50)",
+      dark: true
     },
     ocean: {
       id: "ocean",
-      name: "Ocean Mist",
-      swatch: "linear-gradient(135deg, #ecf9fc, #b8dfec)",
-      bgTop: "#eefafd",
-      bgMid: "#dff3f8",
-      bgBot: "#cdeaf3",
-      fieldFill: "rgba(255, 255, 255, 0.34)",
-      wallStroke: "rgba(56, 132, 160, 0.24)",
-      ceilTop: "#9cc9d9",
-      ceilMid: "#b5dce8",
-      ceilBot: "#7ab0c4",
-      ceilLip: "#629cb2",
-      deckMid: "rgba(195, 228, 240, 0.65)",
-      deckBot: "rgba(176, 218, 234, 0.92)",
-      labelColor: "#2d5d73",
-      ringFill: "rgba(255, 255, 255, 0.80)",
-      ringStroke: "rgba(56, 132, 160, 0.38)",
-      dark: false
+      name: "Real Water",
+      photo: "assets/bg-water.jpg?v=2",
+      swatch: "url('assets/bg-water.jpg?v=2') center/cover",
+      bgTop: "#0e6799",
+      bgMid: "#0a4c78",
+      bgBot: "#062c4d",
+      fieldTop: "rgba(255, 255, 255, 0.0)",
+      fieldBot: "rgba(4, 24, 46, 0.08)",
+      hexStroke: "rgba(180, 240, 255, 0.025)",
+      bokehColors: ["rgba(210,248,255,0.22)", "rgba(120,224,255,0.16)", "rgba(255,255,255,0.18)"],
+      railLight: "rgba(164, 236, 255, 0.38)",
+      railDark: "rgba(3, 22, 42, 0.52)",
+      ceilTop: "#0a4e7a",
+      ceilMid: "#0e6496",
+      ceilBot: "#073657",
+      ceilLip: "#38bdf8",
+      deckMid: "rgba(6, 38, 68, 0.68)",
+      deckBot: "rgba(4, 24, 46, 0.94)",
+      labelColor: "#cbeeff",
+      ringFill: "rgba(10, 50, 86, 0.84)",
+      ringStroke: "rgba(125, 222, 255, 0.52)",
+      dark: true
     },
     sunset: {
       id: "sunset",
-      name: "Sunset Peach",
-      swatch: "linear-gradient(135deg, #fdf3ec, #f2ccb8)",
-      bgTop: "#fdf4ee",
-      bgMid: "#fae7dc",
-      bgBot: "#f4d7c8",
-      fieldFill: "rgba(255, 255, 255, 0.34)",
-      wallStroke: "rgba(176, 112, 92, 0.24)",
-      ceilTop: "#deb6a3",
-      ceilMid: "#ebc8b7",
-      ceilBot: "#c79680",
-      ceilLip: "#b3806a",
-      deckMid: "rgba(243, 211, 194, 0.64)",
-      deckBot: "rgba(235, 196, 176, 0.92)",
-      labelColor: "#754b40",
-      ringFill: "rgba(255, 255, 255, 0.80)",
-      ringStroke: "rgba(176, 112, 92, 0.38)",
-      dark: false
+      name: "Sunset Beach",
+      photo: "assets/bg-sunset.jpg",
+      swatch: "url('assets/bg-sunset.jpg') center/cover",
+      bgTop: "#9c4b5c",
+      bgMid: "#66304c",
+      bgBot: "#2c1830",
+      fieldTop: "rgba(255, 255, 255, 0.0)",
+      fieldBot: "rgba(34, 12, 28, 0.12)",
+      hexStroke: "rgba(255, 220, 200, 0.025)",
+      bokehColors: ["rgba(255,232,196,0.24)", "rgba(255,176,156,0.18)", "rgba(255,255,255,0.16)"],
+      railLight: "rgba(255, 212, 186, 0.40)",
+      railDark: "rgba(36, 12, 26, 0.52)",
+      ceilTop: "#6d2e46",
+      ceilMid: "#873b56",
+      ceilBot: "#4c1e33",
+      ceilLip: "#fb923c",
+      deckMid: "rgba(48, 20, 40, 0.68)",
+      deckBot: "rgba(28, 12, 28, 0.94)",
+      labelColor: "#ffe4d4",
+      ringFill: "rgba(56, 24, 46, 0.84)",
+      ringStroke: "rgba(255, 198, 168, 0.52)",
+      dark: true
     },
     midnight: {
       id: "midnight",
-      name: "Midnight Neon",
-      swatch: "linear-gradient(135deg, #212c54, #0d1328)",
-      bgTop: "#1a2342",
-      bgMid: "#141c36",
-      bgBot: "#0e152b",
-      fieldFill: "rgba(255, 255, 255, 0.04)",
-      wallStroke: "rgba(124, 156, 240, 0.24)",
-      ceilTop: "#2c3a66",
-      ceilMid: "#36467a",
-      ceilBot: "#202c52",
-      ceilLip: "#4e63a3",
-      deckMid: "rgba(22, 30, 58, 0.72)",
-      deckBot: "rgba(14, 20, 42, 0.96)",
-      labelColor: "#a8b9e6",
-      ringFill: "rgba(32, 44, 80, 0.82)",
-      ringStroke: "rgba(124, 156, 240, 0.42)",
+      name: "Cosmic Galaxy",
+      photo: "assets/bg-space.jpg",
+      swatch: "url('assets/bg-space.jpg') center/cover",
+      bgTop: "#161f42",
+      bgMid: "#0f1633",
+      bgBot: "#080c1f",
+      fieldTop: "rgba(255, 255, 255, 0.0)",
+      fieldBot: "rgba(6, 10, 28, 0.12)",
+      hexStroke: "rgba(150, 180, 255, 0.03)",
+      bokehColors: ["rgba(140,180,255,0.18)", "rgba(196,130,255,0.16)", "rgba(86,232,255,0.14)"],
+      railLight: "rgba(158, 190, 255, 0.36)",
+      railDark: "rgba(6, 10, 26, 0.60)",
+      ceilTop: "#232e5c",
+      ceilMid: "#2e3d75",
+      ceilBot: "#171f42",
+      ceilLip: "#818cf8",
+      deckMid: "rgba(16, 22, 48, 0.72)",
+      deckBot: "rgba(8, 12, 30, 0.96)",
+      labelColor: "#c7d6ff",
+      ringFill: "rgba(24, 34, 68, 0.86)",
+      ringStroke: "rgba(138, 166, 252, 0.50)",
       dark: true
     }
   };
@@ -107,7 +130,38 @@
       this.specialSprites = {};
       this.cachedRadius = 0;
       this.cachedDpr = 0;
-      this.spritePad = 7;
+      this.spritePad = 8;
+
+      this.hexPatternCache = {};
+      this.bokehOrbs = this._createBokehOrbs();
+
+      // Preload all 4 offline photorealistic theme backgrounds (relative paths, zero CDN)
+      this.bgImages = {};
+      Object.keys(THEMES).forEach((id) => {
+        const t = THEMES[id];
+        if (!t.photo) return;
+        const img = new Image();
+        const entry = { img, ready: false };
+        img.onload = () => { entry.ready = true; };
+        img.src = t.photo;
+        this.bgImages[id] = entry;
+      });
+    }
+
+    _createBokehOrbs() {
+      const orbs = [];
+      for (let i = 0; i < 8; i++) {
+        orbs.push({
+          nx: (i * 0.14 + 0.08) % 1,
+          ny: (i * 0.21 + 0.12) % 1,
+          r: 22 + (i % 4) * 14,
+          speedY: 0.012 + (i % 3) * 0.006,
+          driftX: 10 + (i % 3) * 8,
+          phase: i * 1.35,
+          colorIdx: i % 3
+        });
+      }
+      return orbs;
     }
 
     getPalette() {
@@ -129,6 +183,42 @@
       }
     }
 
+    _getHexPattern(theme) {
+      if (this.hexPatternCache[theme.id]) return this.hexPatternCache[theme.id];
+      const s = 18;
+      const w = s * 3;
+      const h = Math.round(s * Math.sqrt(3));
+      const tile = document.createElement("canvas");
+      tile.width = w;
+      tile.height = h;
+      const c = tile.getContext("2d");
+      c.strokeStyle = theme.hexStroke;
+      c.lineWidth = 1;
+
+      const drawHex = (cx, cy) => {
+        c.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const ang = (Math.PI / 3) * i;
+          const px = cx + s * Math.cos(ang);
+          const py = cy + s * Math.sin(ang);
+          if (i === 0) c.moveTo(px, py);
+          else c.lineTo(px, py);
+        }
+        c.closePath();
+        c.stroke();
+      };
+
+      drawHex(0, 0);
+      drawHex(w, 0);
+      drawHex(0, h);
+      drawHex(w, h);
+      drawHex(w / 2, h / 2);
+
+      const pat = this.ctx.createPattern(tile, "repeat");
+      this.hexPatternCache[theme.id] = pat;
+      return pat;
+    }
+
     _makeOffscreen(logicalSize) {
       const pixelSize = Math.max(4, Math.ceil(logicalSize * this.dpr));
       const off = document.createElement("canvas");
@@ -139,45 +229,58 @@
       return { off, c };
     }
 
-    _drawGlossSpecular(c, cx, cy, r) {
-      c.save();
-      c.translate(cx - r * 0.33, cy - r * 0.35);
-      c.rotate(-Math.PI / 4.4);
-      const specGrad = c.createRadialGradient(0, 0, 0, 0, 0, r * 0.44);
-      specGrad.addColorStop(0.0, "rgba(255, 255, 255, 0.94)");
-      specGrad.addColorStop(0.55, "rgba(255, 255, 255, 0.42)");
-      specGrad.addColorStop(1.0, "rgba(255, 255, 255, 0)");
-      c.scale(1.15, 0.68);
-      c.beginPath();
-      c.arc(0, 0, r * 0.42, 0, Math.PI * 2);
-      c.fillStyle = specGrad;
-      c.fill();
-      c.restore();
-
-      c.beginPath();
-      c.arc(cx - r * 0.54, cy - r * 0.06, Math.max(1.2, r * 0.095), 0, Math.PI * 2);
-      c.fillStyle = "rgba(255, 255, 255, 0.72)";
-      c.fill();
-
-      c.beginPath();
-      c.arc(cx, cy, r - 0.45, 0, Math.PI * 2);
-      c.strokeStyle = "rgba(255, 255, 255, 0.28)";
-      c.lineWidth = 1.1;
-      c.stroke();
-    }
-
     _drawDropShadow(c, cx, cy, r) {
       const sx = cx + r * 0.08;
-      const sy = cy + r * 0.14;
-      const sr = r * 1.12;
-      const grad = c.createRadialGradient(sx, sy, r * 0.55, sx, sy, sr);
-      grad.addColorStop(0.0, "rgba(22, 32, 62, 0.28)");
-      grad.addColorStop(0.68, "rgba(22, 32, 62, 0.16)");
-      grad.addColorStop(1.0, "rgba(22, 32, 62, 0)");
+      const sy = cy + r * 0.16;
+      const sr = r * 1.15;
+      const grad = c.createRadialGradient(sx, sy, r * 0.48, sx, sy, sr);
+      grad.addColorStop(0.0, "rgba(20, 30, 62, 0.30)");
+      grad.addColorStop(0.66, "rgba(20, 30, 62, 0.15)");
+      grad.addColorStop(1.0, "rgba(20, 30, 62, 0)");
       c.beginPath();
       c.arc(sx, sy, sr, 0, Math.PI * 2);
       c.fillStyle = grad;
       c.fill();
+    }
+
+    _drawGlossSpecular(c, cx, cy, r) {
+      // Primary crisp crystal top-left specular
+      c.save();
+      c.translate(cx - r * 0.32, cy - r * 0.36);
+      c.rotate(-Math.PI / 4.3);
+      const specGrad = c.createRadialGradient(0, 0, 0, 0, 0, r * 0.48);
+      specGrad.addColorStop(0.0, "rgba(255, 255, 255, 0.98)");
+      specGrad.addColorStop(0.48, "rgba(255, 255, 255, 0.50)");
+      specGrad.addColorStop(1.0, "rgba(255, 255, 255, 0)");
+      c.scale(1.18, 0.64);
+      c.beginPath();
+      c.arc(0, 0, r * 0.45, 0, Math.PI * 2);
+      c.fillStyle = specGrad;
+      c.fill();
+      c.restore();
+
+      // Secondary pinpoint glint
+      c.beginPath();
+      c.arc(cx - r * 0.54, cy - r * 0.04, Math.max(1.3, r * 0.10), 0, Math.PI * 2);
+      c.fillStyle = "rgba(255, 255, 255, 0.80)";
+      c.fill();
+
+      // Delicate bottom-right crystal bounce arc
+      c.save();
+      c.beginPath();
+      c.arc(cx, cy, r * 0.84, Math.PI * 0.14, Math.PI * 0.48);
+      c.strokeStyle = "rgba(255, 255, 255, 0.38)";
+      c.lineWidth = Math.max(1.2, r * 0.085);
+      c.lineCap = "round";
+      c.stroke();
+      c.restore();
+
+      // Outer Fresnel glass rim
+      c.beginPath();
+      c.arc(cx, cy, r - 0.5, 0, Math.PI * 2);
+      c.strokeStyle = "rgba(255, 255, 255, 0.36)";
+      c.lineWidth = 1.15;
+      c.stroke();
     }
 
     _buildSprites(radius) {
@@ -190,19 +293,19 @@
       const logicalSize = (radius + pad) * 2;
       const cx = logicalSize / 2;
       const cy = logicalSize / 2;
-      const r = Math.max(2, radius - 0.65);
+      const r = Math.max(2, radius - 0.6);
 
-      // 1. Standard 6 glossy color spheres
+      // 1. Standard 6 crystal 3D spheres with subsurface glass glow
       for (let i = 0; i < BUBBLE_PALETTE.length; i++) {
         const pal = BUBBLE_PALETTE[i];
         const { off, c } = this._makeOffscreen(logicalSize);
 
         this._drawDropShadow(c, cx, cy, r);
 
-        const bodyGrad = c.createRadialGradient(cx - r * 0.34, cy - r * 0.36, r * 0.06, cx, cy, r);
+        const bodyGrad = c.createRadialGradient(cx - r * 0.32, cy - r * 0.35, r * 0.05, cx, cy, r);
         bodyGrad.addColorStop(0.0, pal.core);
-        bodyGrad.addColorStop(0.46, pal.mid);
-        bodyGrad.addColorStop(0.88, pal.deep);
+        bodyGrad.addColorStop(0.42, pal.mid);
+        bodyGrad.addColorStop(0.86, pal.deep);
         bodyGrad.addColorStop(1.0, pal.deep);
 
         c.beginPath();
@@ -210,15 +313,16 @@
         c.fillStyle = bodyGrad;
         c.fill();
 
-        // Inner rim light
+        // Subsurface translucent glass luminance near bottom-center
         c.save();
         c.beginPath();
         c.arc(cx, cy, r * 0.94, 0, Math.PI * 2);
         c.clip();
-        const rimGrad = c.createRadialGradient(cx + r * 0.38, cy + r * 0.42, r * 0.08, cx + r * 0.34, cy + r * 0.38, r * 0.95);
-        rimGrad.addColorStop(0.0, pal.rim);
-        rimGrad.addColorStop(0.55, "rgba(255,255,255,0)");
-        c.fillStyle = rimGrad;
+        const subGrad = c.createRadialGradient(cx + r * 0.14, cy + r * 0.44, r * 0.05, cx + r * 0.14, cy + r * 0.40, r * 0.86);
+        subGrad.addColorStop(0.0, pal.rim);
+        subGrad.addColorStop(0.52, "rgba(255,255,255,0.08)");
+        subGrad.addColorStop(1.0, "rgba(255,255,255,0)");
+        c.fillStyle = subGrad;
         c.fillRect(cx - r, cy - r, r * 2, r * 2);
         c.restore();
 
@@ -231,24 +335,22 @@
         const { off, c } = this._makeOffscreen(logicalSize);
         this._drawDropShadow(c, cx, cy, r);
         const g = c.createRadialGradient(cx - r * 0.3, cy - r * 0.32, r * 0.08, cx, cy, r);
-        g.addColorStop(0.0, "#cbd5e1");
-        g.addColorStop(0.48, "#64748b");
-        g.addColorStop(0.9, "#334155");
+        g.addColorStop(0.0, "#dce3ec");
+        g.addColorStop(0.46, "#64748b");
+        g.addColorStop(0.88, "#334155");
         g.addColorStop(1.0, "#1e293b");
         c.beginPath();
         c.arc(cx, cy, r, 0, Math.PI * 2);
         c.fillStyle = g;
         c.fill();
 
-        // Subtle stone bevel ring
-        c.strokeStyle = "rgba(226, 232, 240, 0.38)";
+        c.strokeStyle = "rgba(226, 232, 240, 0.42)";
         c.lineWidth = 1.6;
         c.beginPath();
         c.arc(cx, cy, r * 0.72, 0, Math.PI * 2);
         c.stroke();
 
-        // Metallic rivets
-        c.fillStyle = "rgba(241, 245, 249, 0.5)";
+        c.fillStyle = "rgba(241, 245, 249, 0.56)";
         for (let a = 0; a < 4; a++) {
           const ang = (Math.PI / 4) + (a * Math.PI / 2);
           c.beginPath();
@@ -274,8 +376,8 @@
           c.fill();
         }
         const centerGlow = c.createRadialGradient(cx, cy, 0, cx, cy, r);
-        centerGlow.addColorStop(0, "rgba(255,255,255,0.85)");
-        centerGlow.addColorStop(0.42, "rgba(255,255,255,0.12)");
+        centerGlow.addColorStop(0, "rgba(255,255,255,0.92)");
+        centerGlow.addColorStop(0.42, "rgba(255,255,255,0.14)");
         centerGlow.addColorStop(0.85, "rgba(0,0,0,0.22)");
         centerGlow.addColorStop(1, "rgba(0,0,0,0.36)");
         c.beginPath();
@@ -300,17 +402,15 @@
         c.fillStyle = g;
         c.fill();
 
-        // Glowing explosive core
-        const core = c.createRadialGradient(cx, cy + r * 0.06, 0, cx, cy + r * 0.06, r * 0.56);
-        core.addColorStop(0, "#fff7ae");
+        const core = c.createRadialGradient(cx, cy + r * 0.06, 0, cx, cy + r * 0.06, r * 0.58);
+        core.addColorStop(0, "#fff8be");
         core.addColorStop(0.45, "#f97316");
         core.addColorStop(1, "rgba(239, 68, 68, 0)");
         c.beginPath();
-        c.arc(cx, cy + r * 0.06, r * 0.56, 0, Math.PI * 2);
+        c.arc(cx, cy + r * 0.06, r * 0.58, 0, Math.PI * 2);
         c.fillStyle = core;
         c.fill();
 
-        // Spark star at top
         c.fillStyle = "#fde047";
         c.beginPath();
         c.arc(cx + r * 0.28, cy - r * 0.52, r * 0.22, 0, Math.PI * 2);
@@ -324,7 +424,7 @@
         const { off, c } = this._makeOffscreen(logicalSize);
         this._drawDropShadow(c, cx, cy, r);
         const g = c.createRadialGradient(cx - r * 0.28, cy - r * 0.3, r * 0.06, cx, cy, r);
-        g.addColorStop(0.0, "#e0faff");
+        g.addColorStop(0.0, "#e6fbff");
         g.addColorStop(0.45, "#06b6d4");
         g.addColorStop(0.88, "#1d4ed8");
         g.addColorStop(1.0, "#1e1b4b");
@@ -333,7 +433,6 @@
         c.fillStyle = g;
         c.fill();
 
-        // Crisp lightning bolt emblem
         c.beginPath();
         c.moveTo(cx + r * 0.08, cy - r * 0.56);
         c.lineTo(cx - r * 0.32, cy + r * 0.04);
@@ -391,19 +490,18 @@
 
       const r = this.cachedRadius * s;
 
-      // Frosted Ice crystalline overlay
+      // Frosted Ice crystalline shell
       if (obstacle === "ice") {
         ctx.beginPath();
         ctx.arc(x, y, r * 0.96, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(210, 244, 255, 0.42)";
+        ctx.fillStyle = "rgba(210, 246, 255, 0.44)";
         ctx.fill();
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
-        ctx.lineWidth = 2.1;
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.94)";
+        ctx.lineWidth = 2.2;
         ctx.stroke();
 
-        // Crystalline ice facets
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
-        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
+        ctx.lineWidth = 1.25;
         ctx.beginPath();
         ctx.moveTo(x - r * 0.45, y - r * 0.25);
         ctx.lineTo(x + r * 0.1, y - r * 0.55);
@@ -413,13 +511,19 @@
         ctx.stroke();
       }
 
-      // Star x2 bonus emblem
+      // Star x2 golden ring & emblem
       if (bonus === 2 && !special && obstacle !== "stone") {
-        ctx.font = `900 ${Math.max(9, Math.round(r * 0.68))}px system-ui, -apple-system, sans-serif`;
+        ctx.beginPath();
+        ctx.arc(x, y, r * 0.92, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(255, 224, 102, 0.92)";
+        ctx.lineWidth = 2.0;
+        ctx.stroke();
+
+        ctx.font = `900 ${Math.max(9, Math.round(r * 0.66))}px system-ui, -apple-system, sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.lineWidth = 2.6;
-        ctx.strokeStyle = "rgba(31, 41, 66, 0.72)";
+        ctx.lineWidth = 2.8;
+        ctx.strokeStyle = "rgba(31, 41, 66, 0.78)";
         ctx.strokeText("x2", x, y + 0.5);
         ctx.fillStyle = "#fff8b8";
         ctx.fillText("x2", x, y + 0.5);
@@ -428,38 +532,87 @@
       ctx.restore();
     }
 
+    _drawFourPointStar(ctx, x, y, outerR, color, alpha) {
+      const innerR = outerR * 0.28;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const rad = i % 2 === 0 ? outerR : innerR;
+        const ang = (i * Math.PI) / 4;
+        const px = x + Math.cos(ang) * rad;
+        const py = y + Math.sin(ang) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
     render(state, nowSec) {
       const ctx = this.ctx;
       const theme = THEMES[state.themeId] || THEMES.lavender;
       const { width, height, playLeft, playRight, playTop, playWidth } = state.metrics;
 
-      // 1. Theme background
+      // 1. Rich layered scenic atmospheric background
       const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
       bgGrad.addColorStop(0, theme.bgTop);
-      bgGrad.addColorStop(0.62, theme.bgMid);
+      bgGrad.addColorStop(0.55, theme.bgMid);
       bgGrad.addColorStop(1, theme.bgBot);
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, width, height);
 
-      // Playfield frame & side rails
+      // Soft inner playfield glow + scenic ambient art + honeycomb watermark + bokeh
       ctx.save();
-      ctx.fillStyle = theme.fieldFill;
+      const fieldGrad = ctx.createLinearGradient(0, playTop, 0, height);
+      fieldGrad.addColorStop(0, theme.fieldTop);
+      fieldGrad.addColorStop(1, theme.fieldBot);
+      ctx.fillStyle = fieldGrad;
       ctx.fillRect(playLeft, playTop, playWidth, height - playTop);
-      ctx.strokeStyle = theme.wallStroke;
-      ctx.lineWidth = 1;
+
       ctx.beginPath();
-      ctx.moveTo(playLeft + 0.5, playTop);
-      ctx.lineTo(playLeft + 0.5, height);
-      ctx.moveTo(playRight - 0.5, playTop);
-      ctx.lineTo(playRight - 0.5, height);
-      ctx.stroke();
+      ctx.rect(playLeft, playTop, playWidth, height - playTop);
+      ctx.clip();
+
+      // Theme-specific scenic backdrop (60 FPS lightweight Canvas art)
+      this._drawThemeScenery(ctx, theme, playLeft, playTop, playWidth, height - playTop, nowSec);
+
+      const hexPat = this._getHexPattern(theme);
+      if (hexPat) {
+        ctx.fillStyle = hexPat;
+        ctx.fillRect(playLeft, playTop, playWidth, height - playTop);
+      }
+
+      // Gently drifting luminous bokeh orbs
+      for (let i = 0; i < this.bokehOrbs.length; i++) {
+        const o = this.bokehOrbs[i];
+        const py = ((o.ny - nowSec * o.speedY) % 1 + 1) % 1;
+        const bx = playLeft + o.nx * playWidth + Math.sin(nowSec * 0.7 + o.phase) * o.driftX;
+        const by = playTop + py * (height - playTop);
+        ctx.beginPath();
+        ctx.arc(bx, by, o.r, 0, Math.PI * 2);
+        ctx.fillStyle = theme.bokehColors[o.colorIdx];
+        ctx.fill();
+      }
       ctx.restore();
 
-      // Fever x2 golden perimeter glow
+      // Glossy beveled glass side rails
+      ctx.save();
+      ctx.fillStyle = theme.railLight;
+      ctx.fillRect(playLeft - 2, playTop, 2, height - playTop);
+      ctx.fillRect(playRight, playTop, 2, height - playTop);
+      ctx.fillStyle = theme.railDark;
+      ctx.fillRect(playLeft, playTop, 1, height - playTop);
+      ctx.fillRect(playRight - 1, playTop, 1, height - playTop);
+      ctx.restore();
+
+      // Fever x2 golden perimeter aura
       if (state.feverShots > 0) {
         ctx.save();
         const pulse = 0.55 + 0.45 * Math.sin(nowSec * 9);
-        ctx.strokeStyle = `rgba(245, 158, 11, ${0.42 + 0.35 * pulse})`;
+        ctx.strokeStyle = `rgba(245, 158, 11, ${0.44 + 0.36 * pulse})`;
         ctx.lineWidth = 5;
         ctx.strokeRect(playLeft + 2.5, playTop + 2.5, playWidth - 5, height - playTop - 5);
         ctx.restore();
@@ -478,15 +631,15 @@
       // 3. Danger line warning
       this._drawDangerLine(ctx, state, nowSec);
 
-      // 4. Drop Multiplier Buckets (x2 / x3 / x5 / x3 / x2)
+      // 4. 3D Arcade Drop Multiplier Buckets
       this._drawBuckets(ctx, state, theme);
 
-      // 5. Dotted trajectory & ghost landing slot
+      // 5. Luminous pearl trajectory & translucent 3D ghost bubble
       if (state.isAiming && !state.aimCancelled && state.trajectory && state.trajectory.points.length >= 2) {
         this._drawTrajectory(ctx, state, nowSec);
       }
 
-      // 6. Grid bubbles with shockwave ripple offsets
+      // 6. Grid bubbles with shockwave ripple offsets & idle jewel glint
       const grid = state.grid;
       for (let r = 0; r < grid.length; r++) {
         const row = grid[r];
@@ -496,16 +649,21 @@
           if (!cell) continue;
           const pos = state.cellToXY(r, c);
           const scale = cell.popAnim > 0 ? 1 + Math.sin(cell.popAnim * Math.PI) * 0.14 : 1;
-          this.drawBubble(
-            cell.color,
-            pos.x + (cell.ox || 0),
-            pos.y + (cell.oy || 0),
-            scale,
-            1,
-            null,
-            cell.obstacle,
-            cell.bonus
-          );
+          const bx = pos.x + (cell.ox || 0);
+          const by = pos.y + (cell.oy || 0);
+          this.drawBubble(cell.color, bx, by, scale, 1, null, cell.obstacle, cell.bonus);
+
+          if (cell.glint > 0) {
+            const gAlpha = Math.sin(cell.glint * Math.PI);
+            this._drawFourPointStar(
+              ctx,
+              bx - this.cachedRadius * 0.34,
+              by - this.cachedRadius * 0.34,
+              this.cachedRadius * 0.44 * gAlpha,
+              "#ffffff",
+              gAlpha * 0.95
+            );
+          }
         }
       }
 
@@ -515,25 +673,99 @@
         this.drawBubble(fb.color, fb.x, fb.y, fb.scale, fb.alpha, null, fb.obstacle, fb.bonus);
       }
 
-      // 8. Active flying shot bubble
+      // 8. Luminous Comet Flight Trail + Active flying shot
+      this._drawShotTrail(ctx, state);
       if (state.shot) {
-        this.drawBubble(state.shot.color, state.shot.x, state.shot.y, 1, 1, state.shot.special);
+        this.drawBubble(state.shot.color, state.shot.x, state.shot.y, 1.02, 1, state.shot.special);
       }
 
-      // 9. Bottom launcher, NEXT swap, Power-Up orb, DROP pips
+      // 9. 3D Sculpted Launcher Turret, SWAP & Power-Up Orbs
       this._drawLauncher(ctx, state, theme, nowSec);
 
-      // 10. Lightning beams, pop rings & glossy particles
+      // 10. Lightning beams, pop rings & starburst particles
       this._drawEffects(ctx, state);
 
       // 11. Floating score popups & combo/fever callouts
       this._drawFloatTexts(ctx, state);
 
-      // Fever HUD pill near top of playfield
       if (state.feverShots > 0) {
         this._drawFeverPill(ctx, state, nowSec);
       }
 
+      ctx.restore();
+    }
+
+    _drawThemeScenery(ctx, theme, x, y, w, h, nowSec) {
+      ctx.save();
+
+      // 1. Draw cover-fit photorealistic background for the active theme
+      const bgEntry = this.bgImages[theme.id];
+      if (bgEntry && bgEntry.ready && bgEntry.img.naturalWidth > 0) {
+        const iw = bgEntry.img.naturalWidth;
+        const ih = bgEntry.img.naturalHeight;
+        const scale = Math.max(w / iw, h / ih);
+        const dw = iw * scale;
+        const dh = ih * scale;
+        ctx.drawImage(bgEntry.img, x + (w - dw) * 0.5, y + (h - dh) * 0.5, dw, dh);
+      }
+
+      // 2. Subtle living 60 FPS ambient overlay per theme
+      if (theme.id === "midnight") {
+        // Twinkling starfield over Cosmic Galaxy
+        for (let i = 0; i < 22; i++) {
+          const sx = x + ((i * 73.1) % 100) * 0.01 * w;
+          const sy = y + ((i * 41.7) % 85) * 0.01 * h;
+          const tw = 0.25 + 0.75 * Math.abs(Math.sin(nowSec * (1.1 + (i % 4) * 0.4) + i * 1.7));
+          ctx.fillStyle = `rgba(224, 242, 254, ${tw * 0.8})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, (i % 3 === 0 ? 1.8 : 1.1), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (theme.id === "ocean") {
+        // Swaying sunbeams & rising realistic sea bubbles
+        for (let i = 0; i < 3; i++) {
+          const sway = Math.sin(nowSec * 0.55 + i * 1.4) * 18;
+          const bx = x + w * (0.20 + i * 0.30) + sway;
+          const beam = ctx.createLinearGradient(bx, y, bx + 40, y + h * 0.68);
+          beam.addColorStop(0, "rgba(220, 250, 255, 0.18)");
+          beam.addColorStop(1, "rgba(220, 250, 255, 0)");
+          ctx.fillStyle = beam;
+          ctx.beginPath();
+          ctx.moveTo(bx - 16, y);
+          ctx.lineTo(bx + 24, y);
+          ctx.lineTo(bx + 84, y + h * 0.68);
+          ctx.lineTo(bx - 36, y + h * 0.68);
+          ctx.closePath();
+          ctx.fill();
+        }
+        for (let i = 0; i < 12; i++) {
+          const py = ((1 - ((nowSec * (0.04 + (i % 4) * 0.014) + i * 0.13) % 1)) + 1) % 1;
+          const bx = x + ((i * 37.3) % 94 + 3) * 0.01 * w + Math.sin(nowSec * 1.6 + i) * 5;
+          const by = y + py * h;
+          const br = 2 + (i % 3) * 1.4;
+          ctx.strokeStyle = "rgba(224, 248, 255, 0.42)";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(bx, by, br, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+          ctx.beginPath();
+          ctx.arc(bx - br * 0.3, by - br * 0.3, br * 0.32, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        // Gentle floating sunlit dust / mist sparkles for Sunset Beach & Crystal Lake
+        for (let i = 0; i < 12; i++) {
+          const py = ((1 - ((nowSec * 0.025 + i * 0.11) % 1)) + 1) % 1;
+          const bx = x + ((i * 43.7) % 92 + 4) * 0.01 * w + Math.sin(nowSec * 1.1 + i) * 7;
+          const by = y + py * h;
+          const tw = 0.25 + 0.55 * Math.abs(Math.sin(nowSec * 1.4 + i * 2.1));
+          ctx.fillStyle = `rgba(255, 250, 235, ${tw})`;
+          ctx.beginPath();
+          ctx.arc(bx, by, 1.5 + (i % 2) * 1.0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
       ctx.restore();
     }
 
@@ -544,7 +776,7 @@
 
       const ceilGrad = ctx.createLinearGradient(0, 0, 0, ceilBottom);
       ceilGrad.addColorStop(0, theme.ceilTop);
-      ceilGrad.addColorStop(0.82, theme.ceilMid);
+      ceilGrad.addColorStop(0.80, theme.ceilMid);
       ceilGrad.addColorStop(1, theme.ceilBot);
       ctx.fillStyle = ceilGrad;
       ctx.fillRect(playLeft, 0, playWidth, ceilBottom);
@@ -567,6 +799,48 @@
 
       ctx.fillStyle = theme.ceilLip;
       ctx.fillRect(playLeft, Math.max(0, ceilBottom - 4), playWidth, 4);
+
+      // Round Countdown Timer ("⏱ 0:50") in vivid red RIGHT INSIDE the descending ceiling
+      if (state.roundTimeMax > 0 && state.mode === "playing") {
+        const frac = Math.max(0, Math.min(1, state.roundTimeLeft / state.roundTimeMax));
+        const urgent = state.roundTimeLeft <= 10.0;
+        const barW = playWidth * frac;
+        ctx.fillStyle = urgent
+          ? (Math.sin(performance.now() * 0.018) > 0 ? "#ff1e3c" : "#f97316")
+          : "#e11d48";
+        ctx.fillRect(playLeft, Math.max(0, ceilBottom - 4), barW, 4);
+
+        const totalSecs = Math.max(0, Math.ceil(state.roundTimeLeft));
+        const mins = Math.floor(totalSecs / 60);
+        const remSecs = totalSecs % 60;
+        const label = `⏱ ${mins}:${remSecs < 10 ? "0" : ""}${remSecs}`;
+        const pulse = urgent ? 1 + 0.08 * Math.abs(Math.sin(performance.now() * 0.015)) : 1;
+
+        ctx.save();
+        const badgeW = 74;
+        const badgeH = 20;
+        const bx = playLeft + playWidth / 2;
+        const by = Math.max(12, ceilBottom - 14.5);
+        ctx.translate(bx, by);
+        ctx.scale(pulse, pulse);
+
+        this._roundRect(ctx, -badgeW / 2, -badgeH / 2, badgeW, badgeH, 10);
+        const pillGrad = ctx.createLinearGradient(0, -badgeH / 2, 0, badgeH / 2);
+        pillGrad.addColorStop(0, urgent ? "#ff2a46" : "#f43f5e");
+        pillGrad.addColorStop(1, urgent ? "#b91c1c" : "#be123c");
+        ctx.fillStyle = pillGrad;
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.88)";
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        ctx.font = "900 12px system-ui, -apple-system, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(label, 0, 0.5);
+        ctx.restore();
+      }
     }
 
     _drawDangerLine(ctx, state, nowSec) {
@@ -576,16 +850,16 @@
 
       ctx.save();
       if (warning) {
-        const warnGrad = ctx.createLinearGradient(0, dangerY - 22, 0, dangerY + 6);
+        const warnGrad = ctx.createLinearGradient(0, dangerY - 24, 0, dangerY + 6);
         warnGrad.addColorStop(0, "rgba(240, 30, 60, 0)");
-        warnGrad.addColorStop(1, `rgba(240, 30, 60, ${0.15 * pulse})`);
+        warnGrad.addColorStop(1, `rgba(240, 30, 60, ${0.18 * pulse})`);
         ctx.fillStyle = warnGrad;
-        ctx.fillRect(playLeft, dangerY - 22, playRight - playLeft, 28);
+        ctx.fillRect(playLeft, dangerY - 24, playRight - playLeft, 30);
       }
 
       ctx.strokeStyle = warning
         ? `rgba(235, 35, 68, ${0.65 + 0.32 * pulse})`
-        : "rgba(200, 82, 102, 0.38)";
+        : "rgba(200, 82, 102, 0.36)";
       ctx.lineWidth = warning ? 2.2 : 1.5;
       ctx.setLineDash([7, 6]);
       ctx.beginPath();
@@ -613,30 +887,51 @@
         const isGold = b.mult >= 5;
         const isBlue = b.mult === 3;
 
-        this._roundRect(ctx, bx, by, bw, bh, 7);
+        // Rising light beam when a bubble scores in this bucket
         if (flash > 0.05) {
-          ctx.fillStyle = isGold ? "rgba(245, 158, 11, 0.88)" : isBlue ? "rgba(59, 110, 246, 0.82)" : "rgba(16, 185, 129, 0.82)";
-        } else {
-          ctx.fillStyle = theme.dark
-            ? (isGold ? "rgba(245, 158, 11, 0.22)" : isBlue ? "rgba(59, 110, 246, 0.18)" : "rgba(148, 163, 184, 0.14)")
-            : (isGold ? "rgba(245, 158, 11, 0.20)" : isBlue ? "rgba(59, 110, 246, 0.15)" : "rgba(110, 128, 174, 0.12)");
+          const beamH = 44 * flash;
+          const beamGrad = ctx.createLinearGradient(0, by - beamH, 0, by);
+          const rgb = isGold ? "245, 158, 11" : isBlue ? "59, 110, 246" : "16, 185, 129";
+          beamGrad.addColorStop(0, `rgba(${rgb}, 0)`);
+          beamGrad.addColorStop(1, `rgba(${rgb}, ${0.38 * flash})`);
+          ctx.fillStyle = beamGrad;
+          ctx.fillRect(bx + 2, by - beamH, bw - 4, beamH);
         }
+
+        // 3D beveled glossy arcade pocket
+        this._roundRect(ctx, bx, by, bw, bh, 8);
+        const pGrad = ctx.createLinearGradient(0, by, 0, by + bh);
+        if (flash > 0.05) {
+          pGrad.addColorStop(0, isGold ? "#fbbf24" : isBlue ? "#60a5fa" : "#34d399");
+          pGrad.addColorStop(1, isGold ? "#d97706" : isBlue ? "#2563eb" : "#059669");
+        } else if (isGold) {
+          pGrad.addColorStop(0, theme.dark ? "rgba(251, 191, 36, 0.34)" : "rgba(254, 243, 199, 0.92)");
+          pGrad.addColorStop(1, theme.dark ? "rgba(217, 119, 6, 0.24)" : "rgba(253, 214, 130, 0.72)");
+        } else if (isBlue) {
+          pGrad.addColorStop(0, theme.dark ? "rgba(96, 165, 250, 0.26)" : "rgba(232, 240, 255, 0.90)");
+          pGrad.addColorStop(1, theme.dark ? "rgba(37, 99, 235, 0.18)" : "rgba(202, 218, 252, 0.72)");
+        } else {
+          pGrad.addColorStop(0, theme.dark ? "rgba(148, 163, 184, 0.20)" : "rgba(244, 247, 255, 0.88)");
+          pGrad.addColorStop(1, theme.dark ? "rgba(100, 116, 139, 0.14)" : "rgba(218, 226, 246, 0.72)");
+        }
+        ctx.fillStyle = pGrad;
         ctx.fill();
 
+        // Top glossy rim highlight
         ctx.strokeStyle = isGold
-          ? "rgba(245, 158, 11, 0.55)"
+          ? "rgba(245, 158, 11, 0.65)"
           : isBlue
-            ? "rgba(59, 110, 246, 0.40)"
-            : "rgba(110, 128, 174, 0.28)";
-        ctx.lineWidth = 1.2;
+            ? "rgba(59, 110, 246, 0.44)"
+            : "rgba(110, 128, 174, 0.34)";
+        ctx.lineWidth = isGold ? 1.5 : 1.2;
         ctx.stroke();
 
-        ctx.font = "800 10.5px system-ui, -apple-system, sans-serif";
+        ctx.font = "900 11px system-ui, -apple-system, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillStyle = flash > 0.05
           ? "#ffffff"
-          : (isGold ? (theme.dark ? "#fcd34d" : "#b45309") : theme.labelColor);
+          : (isGold ? (theme.dark ? "#fde68a" : "#b45309") : theme.labelColor);
         ctx.fillText("x" + b.mult, bx + bw / 2, by + bh / 2 + 0.5);
       }
       ctx.restore();
@@ -658,10 +953,17 @@
 
       const { radius } = state.metrics;
       ctx.save();
-      const dotSpacing = Math.max(10, radius * 0.68);
-      const offset = (nowSec * 52) % dotSpacing;
+      const dotSpacing = Math.max(10.5, radius * 0.70);
+      const offset = (nowSec * 58) % dotSpacing;
+
+      // Compute total path length for smooth size taper
+      let totalLen = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        totalLen += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+      }
 
       let carried = offset;
+      let traveled = 0;
       for (let i = 0; i < pts.length - 1; i++) {
         const p1 = pts[i];
         const p2 = pts[i + 1];
@@ -676,46 +978,71 @@
         while (dist < segLen) {
           const x = p1.x + ux * dist;
           const y = p1.y + uy * dist;
+          const progress = Math.min(1, (traveled + dist) / Math.max(1, totalLen));
+          const pearlR = 4.2 - progress * 1.4;
 
+          // Soft outer glow halo
           ctx.beginPath();
-          ctx.arc(x, y, 3.4, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+          ctx.arc(x, y, pearlR + 2.2, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.76)";
           ctx.fill();
 
+          // Tinted luminous pearl core
           ctx.beginPath();
-          ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+          ctx.arc(x, y, pearlR, 0, Math.PI * 2);
           ctx.fillStyle = dotColor;
+          ctx.fill();
+
+          // Tiny specular dot on pearl
+          ctx.beginPath();
+          ctx.arc(x - pearlR * 0.28, y - pearlR * 0.28, Math.max(0.8, pearlR * 0.3), 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
           ctx.fill();
 
           dist += dotSpacing;
         }
         carried = dist - segLen;
+        traveled += segLen;
       }
 
+      // Translucent 3D Ghost Bubble Preview at exact target slot
       if (state.trajectory.targetCell && activeSpecial !== "fireball") {
         const targetPos = state.cellToXY(state.trajectory.targetCell.r, state.trajectory.targetCell.c);
-        const pulse = 0.94 + 0.06 * Math.sin(nowSec * 9);
+        const pulse = 0.95 + 0.05 * Math.sin(nowSec * 9);
 
-        ctx.beginPath();
-        ctx.arc(targetPos.x, targetPos.y, radius * 0.92 * pulse, 0, Math.PI * 2);
-        ctx.fillStyle = dotColor;
-        ctx.globalAlpha = 0.22;
-        ctx.fill();
+        this.drawBubble(state.activeColor, targetPos.x, targetPos.y, 0.96 * pulse, 0.36, activeSpecial);
 
-        ctx.globalAlpha = 0.88;
+        ctx.globalAlpha = 0.90;
         ctx.strokeStyle = dotColor;
         ctx.lineWidth = 2.2;
         ctx.setLineDash([5, 4]);
         ctx.beginPath();
-        ctx.arc(targetPos.x, targetPos.y, radius * 0.92 * pulse, 0, Math.PI * 2);
+        ctx.arc(targetPos.x, targetPos.y, radius * 0.94 * pulse, 0, Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
       }
       ctx.restore();
     }
 
+    _drawShotTrail(ctx, state) {
+      const trail = state.shotTrail;
+      if (!trail || trail.length === 0) return;
+      ctx.save();
+      for (let i = 0; i < trail.length; i++) {
+        const t = trail[i];
+        const frac = Math.max(0, t.life / t.maxLife);
+        ctx.globalAlpha = frac * 0.55;
+        ctx.fillStyle = t.color;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.size * frac, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     _drawLauncher(ctx, state, theme, nowSec) {
       const { launcherX, launcherY, nextX, nextY, powerX, powerY, radius, playLeft, playRight } = state.metrics;
+      const activePal = BUBBLE_PALETTE[state.activeColor] || BUBBLE_PALETTE[0];
 
       ctx.save();
       const deckTop = launcherY - radius * 1.48;
@@ -726,40 +1053,68 @@
       ctx.fillStyle = deckGrad;
       ctx.fillRect(playLeft, deckTop, playRight - playLeft, state.metrics.height - deckTop);
 
-      // Center Turret Ring
-      const ringR = radius * 1.38;
+      const ringR = radius * 1.42;
+
+      // Soft color-matched ambient aura behind turret
+      const aura = ctx.createRadialGradient(launcherX, launcherY, ringR * 0.4, launcherX, launcherY, ringR * 1.55);
+      aura.addColorStop(0, state.feverShots > 0 ? "rgba(245, 158, 11, 0.36)" : activePal.glow);
+      aura.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.beginPath();
+      ctx.arc(launcherX, launcherY, ringR * 1.55, 0, Math.PI * 2);
+      ctx.fillStyle = aura;
+      ctx.fill();
+
+      // Rotating 3D sculpted aim nozzle / barrel
+      ctx.save();
+      ctx.translate(launcherX, launcherY);
+      ctx.rotate(state.aimAngle);
+      const barrelGrad = ctx.createLinearGradient(0, -10, 0, 10);
+      barrelGrad.addColorStop(0, state.aimCancelled ? "#cbd5e1" : "#60a5fa");
+      barrelGrad.addColorStop(0.5, state.aimCancelled ? "#94a3b8" : (state.feverShots > 0 ? "#f59e0b" : "#2563eb"));
+      barrelGrad.addColorStop(1, state.aimCancelled ? "#64748b" : "#1e3a8a");
+      ctx.beginPath();
+      ctx.moveTo(ringR + 13, 0);
+      ctx.lineTo(ringR - 3, -9.5);
+      ctx.lineTo(ringR - 6, -5);
+      ctx.lineTo(ringR - 6, 5);
+      ctx.lineTo(ringR - 3, 9.5);
+      ctx.closePath();
+      ctx.fillStyle = barrelGrad;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
+
+      // 3D Crystal/Metallic Turret Base Ring
+      const baseGrad = ctx.createLinearGradient(launcherX, launcherY - ringR, launcherX, launcherY + ringR);
+      baseGrad.addColorStop(0, theme.dark ? "#3b4c85" : "#ffffff");
+      baseGrad.addColorStop(1, theme.dark ? "#1b254a" : "#dbe4f8");
       ctx.beginPath();
       ctx.arc(launcherX, launcherY, ringR, 0, Math.PI * 2);
-      ctx.fillStyle = theme.ringFill;
+      ctx.fillStyle = baseGrad;
       ctx.fill();
       ctx.strokeStyle = theme.ringStroke;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.stroke();
 
-      // Combo / Fever Charge Progress Arc around turret ring
+      // Inner recessed socket ring
+      ctx.beginPath();
+      ctx.arc(launcherX, launcherY, radius * 1.12, 0, Math.PI * 2);
+      ctx.strokeStyle = theme.dark ? "rgba(255,255,255,0.14)" : "rgba(110, 130, 180, 0.22)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Fever / Combo Charge Arc
       const chargeFrac = Math.min(1, state.comboStreak / 5);
       if (chargeFrac > 0) {
         ctx.beginPath();
         ctx.arc(launcherX, launcherY, ringR + 2.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * chargeFrac);
         ctx.strokeStyle = state.feverShots > 0 ? "#f59e0b" : "#3b6ef6";
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 3.2;
         ctx.lineCap = "round";
         ctx.stroke();
       }
-
-      // Aim Pointer Chevron
-      ctx.save();
-      ctx.translate(launcherX, launcherY);
-      ctx.rotate(state.aimAngle);
-      const tipDist = ringR + 10;
-      ctx.beginPath();
-      ctx.moveTo(tipDist, 0);
-      ctx.lineTo(ringR - 1, -6.5);
-      ctx.lineTo(ringR - 1, 6.5);
-      ctx.closePath();
-      ctx.fillStyle = state.aimCancelled ? "#94a3b8" : (state.feverShots > 0 ? "#f59e0b" : "#3b6ef6");
-      ctx.fill();
-      ctx.restore();
 
       // Active Bubble in Launcher
       if (!state.shot && (state.activeColor !== null || state.activeSpecial)) {
@@ -767,23 +1122,23 @@
         this.drawBubble(state.activeColor, launcherX, launcherY, bob, 1, state.activeSpecial);
       }
 
-      // Cancel hint pill if user drags below safe aim zone
+      // Safe Cancel Pill
       if (state.isAiming && state.aimCancelled) {
         ctx.font = "700 11px system-ui, -apple-system, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        const label = "Release to cancel";
+        const label = global.BubbleI18n ? global.BubbleI18n.t("releaseCancel") : "Release to cancel";
         const tw = ctx.measureText(label).width + 18;
         const bx = launcherX - tw / 2;
-        const by = launcherY - ringR - 26;
+        const by = launcherY - ringR - 28;
         this._roundRect(ctx, bx, by, tw, 20, 10);
-        ctx.fillStyle = "rgba(24, 32, 56, 0.84)";
+        ctx.fillStyle = "rgba(24, 32, 56, 0.86)";
         ctx.fill();
         ctx.fillStyle = "#ffffff";
         ctx.fillText(label, launcherX, by + 10.5);
       }
 
-      // DROP countdown pips cleanly centered beneath launcher
+      // DROP countdown pips centered below launcher
       const pipY = launcherY + ringR + 8;
       const totalPips = state.shotsPerDrop;
       const remaining = Math.max(0, state.shotsUntilDrop);
@@ -793,70 +1148,83 @@
         const px = startX + i * pipGap;
         const isFilled = i < remaining;
         ctx.beginPath();
-        ctx.arc(px, pipY, 3.2, 0, Math.PI * 2);
+        ctx.arc(px, pipY, 3.3, 0, Math.PI * 2);
         if (isFilled) {
           ctx.fillStyle = remaining <= 1
             ? (Math.sin(nowSec * 12) > 0 ? "#ef4444" : "#f97316")
-            : "#5b7cfa";
+            : "#4f74f9";
         } else {
           ctx.fillStyle = theme.dark ? "rgba(148, 163, 184, 0.25)" : "rgba(120, 136, 178, 0.28)";
         }
         ctx.fill();
       }
 
-      // LEFT: NEXT Bubble Preview + Swap Hit Zone
-      const sideRingR = radius * 0.98;
+      // LEFT: SWAP Preview Socket
+      const sideRingR = radius * 1.0;
       ctx.beginPath();
       ctx.arc(nextX, nextY, sideRingR, 0, Math.PI * 2);
-      ctx.fillStyle = theme.ringFill;
+      ctx.fillStyle = baseGrad;
       ctx.fill();
       ctx.strokeStyle = theme.ringStroke;
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.8;
       ctx.stroke();
 
       if (state.nextColor !== null) {
-        this.drawBubble(state.nextColor, nextX, nextY, 0.78, 1);
+        this.drawBubble(state.nextColor, nextX, nextY, 0.78, state.swapsLeft > 0 ? 1 : 0.62);
       }
       ctx.font = "800 9px system-ui, -apple-system, sans-serif";
-      ctx.fillStyle = theme.labelColor;
+      ctx.fillStyle = state.swapsLeft > 0 ? theme.labelColor : "#d97706";
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
-      ctx.fillText("SWAP ⇄", nextX, nextY + sideRingR + 4);
+      const swapTxt = global.BubbleI18n
+        ? (state.swapsLeft > 0 ? global.BubbleI18n.t("swapLabel", { n: state.swapsLeft }) : global.BubbleI18n.t("swapAdLabel"))
+        : (state.swapsLeft > 0 ? `SWAP (${state.swapsLeft})` : "SWAP +AD");
+      ctx.fillText(swapTxt, nextX, nextY + sideRingR + 4);
 
-      // RIGHT: Power-Up Charge Orb (Rainbow / Bomb / Lightning)
+      // RIGHT: Power-Up Charge Socket
       const isReady = state.powerCharge >= state.powerChargeMax;
       const pulse = isReady ? 1 + 0.06 * Math.sin(nowSec * 8) : 1;
 
+      if (isReady) {
+        const pGlow = ctx.createRadialGradient(powerX, powerY, sideRingR * 0.4, powerX, powerY, sideRingR * 1.65);
+        pGlow.addColorStop(0, "rgba(245, 158, 11, 0.44)");
+        pGlow.addColorStop(1, "rgba(245, 158, 11, 0)");
+        ctx.beginPath();
+        ctx.arc(powerX, powerY, sideRingR * 1.65, 0, Math.PI * 2);
+        ctx.fillStyle = pGlow;
+        ctx.fill();
+      }
+
       ctx.beginPath();
       ctx.arc(powerX, powerY, sideRingR * pulse, 0, Math.PI * 2);
-      ctx.fillStyle = isReady ? "rgba(254, 243, 199, 0.92)" : theme.ringFill;
+      ctx.fillStyle = isReady ? "rgba(254, 243, 199, 0.94)" : baseGrad;
       ctx.fill();
       ctx.strokeStyle = isReady ? "#f59e0b" : theme.ringStroke;
-      ctx.lineWidth = isReady ? 2.4 : 1.6;
+      ctx.lineWidth = isReady ? 2.5 : 1.8;
       ctx.stroke();
 
-      // Charge arc around Power-Up orb
       const pFrac = Math.min(1, state.powerCharge / state.powerChargeMax);
       if (pFrac > 0 && !isReady) {
         ctx.beginPath();
         ctx.arc(powerX, powerY, sideRingR + 2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pFrac);
         ctx.strokeStyle = "#f59e0b";
-        ctx.lineWidth = 2.6;
+        ctx.lineWidth = 2.8;
         ctx.lineCap = "round";
         ctx.stroke();
       }
 
-      this.drawBubble(0, powerX, powerY, 0.76 * pulse, isReady ? 1 : 0.42, state.readyPowerType);
+      this.drawBubble(0, powerX, powerY, 0.76 * pulse, isReady ? 1 : 0.44, state.readyPowerType);
 
       ctx.font = "800 9px system-ui, -apple-system, sans-serif";
       ctx.fillStyle = isReady ? "#d97706" : theme.labelColor;
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
+      const armedTxt = global.BubbleI18n ? global.BubbleI18n.t("armedLabel") : "ARMED!";
       const pLabel = state.activeSpecial && state.activeSpecial !== "fireball"
-        ? "ARMED!"
+        ? armedTxt
         : isReady
           ? state.readyPowerType.toUpperCase()
-          : `${state.powerCharge}/${state.powerChargeMax}`;
+          : `${state.powerCharge}/${state.powerChargeMax} +AD`;
       ctx.fillText(pLabel, powerX, powerY + sideRingR + 4);
 
       ctx.restore();
@@ -870,9 +1238,9 @@
       ctx.scale(pulse, pulse);
       const text = `FEVER x2 (${state.feverShots})`;
       ctx.font = "900 11px system-ui, -apple-system, sans-serif";
-      const tw = ctx.measureText(text).width + 20;
+      const tw = ctx.measureText(text).width + 22;
       this._roundRect(ctx, -tw / 2, -11, tw, 22, 11);
-      ctx.fillStyle = "rgba(245, 158, 11, 0.94)";
+      ctx.fillStyle = "rgba(245, 158, 11, 0.96)";
       ctx.fill();
       ctx.fillStyle = "#ffffff";
       ctx.textAlign = "center";
@@ -882,14 +1250,14 @@
     }
 
     _drawEffects(ctx, state) {
-      // Lightning row-clear beams
+      // Lightning beams
       for (let i = 0; i < state.lightningBeams.length; i++) {
         const b = state.lightningBeams[i];
         const alpha = Math.max(0, b.life / b.maxLife);
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.strokeStyle = "#38bdf8";
-        ctx.lineWidth = 10 * alpha;
+        ctx.lineWidth = 11 * alpha;
         ctx.beginPath();
         ctx.moveTo(state.metrics.playLeft, b.y);
         for (let x = state.metrics.playLeft + 24; x < state.metrics.playRight; x += 24) {
@@ -910,19 +1278,23 @@
         const t = 1 - ring.life / ring.maxLife;
         const r = ring.startR + (ring.endR - ring.startR) * t;
         ctx.save();
-        ctx.globalAlpha = Math.max(0, (1 - t) * 0.85);
+        ctx.globalAlpha = Math.max(0, (1 - t) * 0.88);
         ctx.strokeStyle = ring.color;
-        ctx.lineWidth = Math.max(1, 3.5 * (1 - t));
+        ctx.lineWidth = Math.max(1, 3.8 * (1 - t));
         ctx.beginPath();
         ctx.arc(ring.x, ring.y, r, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
 
-      // Burst particles
+      // Starburst sparkles & glossy droplets
       for (let i = 0; i < state.particles.length; i++) {
         const p = state.particles[i];
         const alpha = Math.max(0, p.life / p.maxLife);
+        if (p.star) {
+          this._drawFourPointStar(ctx, p.x, p.y, p.size * (0.6 + 0.8 * alpha), p.color, alpha);
+          continue;
+        }
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.fillStyle = p.color;
@@ -931,9 +1303,9 @@
         ctx.fill();
 
         if (p.highlight) {
-          ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
+          ctx.fillStyle = "rgba(255, 255, 255, 0.84)";
           ctx.beginPath();
-          ctx.arc(p.x - p.size * 0.22, p.y - p.size * 0.22, p.size * 0.26, 0, Math.PI * 2);
+          ctx.arc(p.x - p.size * 0.22, p.y - p.size * 0.22, p.size * 0.28, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
@@ -944,8 +1316,23 @@
       for (let i = 0; i < state.floatTexts.length; i++) {
         const ft = state.floatTexts[i];
         const progress = 1 - ft.life / ft.maxLife;
-        const alpha = progress < 0.72 ? 1 : Math.max(0, (1 - progress) / 0.28);
-        const popScale = progress < 0.14 ? 0.75 + (progress / 0.14) * 0.33 : 1.0;
+        const alpha = progress < 0.80 ? 1 : Math.max(0, (1 - progress) / 0.20);
+
+        let popScale = 1.0;
+        if (ft.isExplosion) {
+          // Explosive bomb-burst elastic pop-in: 0.15 -> 1.34 overshoot -> 1.04 gentle pulse
+          if (progress < 0.08) {
+            const p = progress / 0.08;
+            popScale = 0.15 + p * 1.19;
+          } else if (progress < 0.16) {
+            const p = (progress - 0.08) / 0.08;
+            popScale = 1.34 - p * 0.30;
+          } else {
+            popScale = 1.04 + 0.045 * Math.sin(progress * Math.PI * 10);
+          }
+        } else {
+          popScale = progress < 0.14 ? 0.72 + (progress / 0.14) * 0.36 : 1.0;
+        }
 
         ctx.save();
         ctx.globalAlpha = alpha;
@@ -954,12 +1341,43 @@
         ctx.font = `900 ${ft.fontSize}px system-ui, -apple-system, sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.lineWidth = ft.isBanner ? 5 : 3.5;
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.94)";
-        ctx.lineJoin = "round";
-        ctx.strokeText(ft.text, 0, 0);
-        ctx.fillStyle = ft.color;
-        ctx.fillText(ft.text, 0, 0);
+
+        if (ft.isExplosion) {
+          // Radial golden explosion aura behind text
+          const auraR = Math.min(state.metrics.playWidth * 0.46, 150);
+          const aura = ctx.createRadialGradient(0, 0, 8, 0, 0, auraR);
+          aura.addColorStop(0, "rgba(255, 224, 102, 0.52)");
+          aura.addColorStop(0.5, "rgba(249, 115, 22, 0.22)");
+          aura.addColorStop(1, "rgba(249, 115, 22, 0)");
+          ctx.fillStyle = aura;
+          ctx.beginPath();
+          ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Thick dark outer shadow + bright white outline + rich gold-orange gradient fill
+          ctx.lineWidth = 9;
+          ctx.strokeStyle = "rgba(31, 41, 66, 0.78)";
+          ctx.lineJoin = "round";
+          ctx.strokeText(ft.text, 0, 2);
+
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = "#ffffff";
+          ctx.strokeText(ft.text, 0, 0);
+
+          const txtGrad = ctx.createLinearGradient(0, -ft.fontSize * 0.6, 0, ft.fontSize * 0.6);
+          txtGrad.addColorStop(0, "#fff8b8");
+          txtGrad.addColorStop(0.5, "#fbbf24");
+          txtGrad.addColorStop(1, "#f97316");
+          ctx.fillStyle = txtGrad;
+          ctx.fillText(ft.text, 0, 0);
+        } else {
+          ctx.lineWidth = ft.isBanner ? 5.5 : 3.8;
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.96)";
+          ctx.lineJoin = "round";
+          ctx.strokeText(ft.text, 0, 0);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, 0, 0);
+        }
         ctx.restore();
       }
     }
