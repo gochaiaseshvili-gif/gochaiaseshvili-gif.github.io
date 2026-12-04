@@ -9,6 +9,18 @@
 
   const PACKAGE_ID = "com.iasegstudio.bubbleshooter";
   let pendingRewardCallback = null;
+  let lastInterstitialAt = 0;
+
+  function getAdConfig() {
+    return global.BubbleAdConfig || {
+      IS_TESTING: true,
+      isTesting: true,
+      enableAutoInterstitial: false,
+      interstitialCooldownMs: 300000,
+      bannerEnabled: true,
+      rewardedOptInOnly: true
+    };
+  }
 
   function safeCall(methodName, arg) {
     try {
@@ -53,27 +65,64 @@
     },
 
     onStageClear() {
-      safeCall("onStageClear");
+      try {
+        const cfg = getAdConfig();
+        if (!cfg.enableAutoInterstitial) return;
+        const now = Date.now();
+        if (now - lastInterstitialAt < cfg.interstitialCooldownMs) return;
+        if (safeCall("onStageClear")) {
+          lastInterstitialAt = now;
+        }
+      } catch (_err) {
+        // Fail silently when offline or bridge unavailable
+      }
     },
 
     onGameOver() {
-      safeCall("onGameOver");
+      try {
+        const cfg = getAdConfig();
+        if (!cfg.enableAutoInterstitial) return;
+        const now = Date.now();
+        if (now - lastInterstitialAt < cfg.interstitialCooldownMs) return;
+        if (safeCall("onGameOver")) {
+          lastInterstitialAt = now;
+        }
+      } catch (_err) {
+        // Fail silently when offline or bridge unavailable
+      }
+    },
+
+    getAdConfig() {
+      return getAdConfig();
     },
 
     /**
-     * Requests a native Android AdMob Rewarded Ad.
-     * In browser preview (no AndroidBridge), simulates a short ad completion so flows can be tested locally.
+     * Requests a native Android AdMob Rewarded Ad (opt-in only on explicit button tap).
+     * In browser preview during testing (no AndroidBridge), simulates a short ad completion;
+     * never freezes gameplay if offline or native ad fails to load.
      * @param {string} rewardType - "revive" | "swaps" | "powerup" | "double_bonus"
      * @param {function(boolean)} callback - receives true if reward granted
      */
     requestRewardedAd(rewardType, callback) {
       pendingRewardCallback = typeof callback === "function" ? callback : null;
-      const invokedNative = safeCall("showRewardedAd", String(rewardType || "generic"));
-      if (!invokedNative) {
-        // Local browser simulation (0.8s)
+      const cfg = getAdConfig();
+      const hasNative = !!(global.AndroidBridge && typeof global.AndroidBridge.showRewardedAd === "function");
+
+      if (hasNative) {
+        const invoked = safeCall("showRewardedAd", String(rewardType || "generic"));
+        if (!invoked) {
+          this.onRewardedAdResult(rewardType, false);
+        }
+        return;
+      }
+
+      if (cfg.isTesting) {
+        // Local browser test simulation (0.8s)
         setTimeout(() => {
           this.onRewardedAdResult(rewardType, true);
         }, 800);
+      } else {
+        this.onRewardedAdResult(rewardType, false);
       }
     },
 
