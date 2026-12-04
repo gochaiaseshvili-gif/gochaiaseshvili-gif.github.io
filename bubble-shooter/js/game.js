@@ -26,23 +26,29 @@
     endlessBest: "com.iasegstudio.bubbleshooter.endlessBest",
     endlessWaves: "com.iasegstudio.bubbleshooter.endlessWaves",
     theme: "com.iasegstudio.bubbleshooter.theme",
+    bubbleSkin: "com.iasegstudio.bubbleshooter.bubbleSkin",
     difficulty: "com.iasegstudio.bubbleshooter.difficulty",
     playerName: "com.iasegstudio.bubbleshooter.playerName",
-    nameAsked: "com.iasegstudio.bubbleshooter.nameAsked"
+    nameAsked: "com.iasegstudio.bubbleshooter.nameAsked",
+    customTimerSec: "com.iasegstudio.bubbleshooter.customTimerSec",
+    totalStars: "com.iasegstudio.bubbleshooter.totalStars",
+    streakDays: "com.iasegstudio.bubbleshooter.streakDays",
+    lastClaimDate: "com.iasegstudio.bubbleshooter.lastClaimDate",
+    roundsSinceGift: "com.iasegstudio.bubbleshooter.roundsSinceGift"
   };
 
   const DIFFICULTIES = {
     easy: {
       id: "easy",
       label: "Easy",
-      desc: "70s timer • Slow ceiling drop • 4–5 colors",
+      desc: "Relaxed pace • No timer drop • 4–5 colors",
       maxColors: 5,
       startColors: 4,
       rowOffset: 0,
-      shotsBase: 7,
-      shotsMin: 6,
+      shotsBase: 8,
+      shotsMin: 7,
       roundTimeSec: 70,
-      dropIntervalSec: 22,
+      dropIntervalSec: 0,
       iceRate: 0.04,
       stoneRate: 0.02,
       powerChargeMax: 3,
@@ -51,14 +57,14 @@
     medium: {
       id: "medium",
       label: "Medium",
-      desc: "60s timer • Balanced drop • 1.2x Score",
+      desc: "Balanced drop • 1.2x Score",
       maxColors: 6,
       startColors: 4,
       rowOffset: 0,
       shotsBase: 5,
       shotsMin: 4,
       roundTimeSec: 60,
-      dropIntervalSec: 13,
+      dropIntervalSec: 15,
       iceRate: 0.085,
       stoneRate: 0.045,
       powerChargeMax: 3,
@@ -67,14 +73,14 @@
     hard: {
       id: "hard",
       label: "Hard",
-      desc: "50s timer • Fast drop • 1.5x Score",
+      desc: "Fast drop • 1.5x Score",
       maxColors: 6,
       startColors: 5,
       rowOffset: 1,
       shotsBase: 3,
       shotsMin: 3,
       roundTimeSec: 50,
-      dropIntervalSec: 7.5,
+      dropIntervalSec: 8.5,
       iceRate: 0.13,
       stoneRate: 0.075,
       powerChargeMax: 4,
@@ -97,7 +103,14 @@
       this.btnSound = document.getElementById("btn-sound");
       this.iconSoundOn = document.getElementById("icon-sound-on");
       this.iconSoundOff = document.getElementById("icon-sound-off");
+      this.elSoundState = document.getElementById("lbl-sound-state");
       this.btnRestart = document.getElementById("btn-restart");
+      this.btnPause = document.getElementById("btn-pause");
+      this.btnSettings = document.getElementById("btn-settings");
+      this.elTimerPill = document.getElementById("hud-timer-pill");
+      this.btnChooseTime = document.getElementById("btn-choose-time");
+      this.elGoalPill = document.getElementById("hud-goal-pill");
+      this.elHudStars = document.getElementById("hud-stars");
 
       // Overlays
       this.overlayName = document.getElementById("overlay-name");
@@ -113,10 +126,30 @@
       this.overlayStageClear = document.getElementById("overlay-stage-clear");
       this.overlayReward = document.getElementById("overlay-reward");
       this.overlayGameOver = document.getElementById("overlay-game-over");
+      this.overlayPause = document.getElementById("overlay-pause");
+      this.overlayTimer = document.getElementById("overlay-timer");
+      this.overlaySettings = document.getElementById("overlay-settings");
+      this.btnCloseSettings = document.getElementById("btn-close-settings");
       this.elLangGrid = document.getElementById("lang-grid");
 
       this.btnDoubleBonus = document.getElementById("btn-double-bonus");
+      this.btnOpenGift = document.getElementById("btn-open-gift");
+      this.elClearStars = document.getElementById("clear-stars");
       this.btnReviveAd = document.getElementById("btn-revive-ad");
+      this.elDailyStreakBox = document.getElementById("daily-streak-box");
+      this.elDailyStreakLabel = document.getElementById("daily-streak-label");
+      this.btnClaimDaily = document.getElementById("btn-claim-daily");
+      this.elStartTotalStars = document.getElementById("start-total-stars");
+      this.btnTimerAuto = document.getElementById("btn-timer-auto");
+      this.timerPresetBtns = Array.from(document.querySelectorAll(".timer-preset-btn"));
+      this.inputCustomSec = document.getElementById("input-custom-sec");
+      this.btnSecDown = document.getElementById("btn-sec-down");
+      this.btnSecUp = document.getElementById("btn-sec-up");
+      this.btnApplyCustomSec = document.getElementById("btn-apply-custom-sec");
+      this.btnCloseTimer = document.getElementById("btn-close-timer");
+      this.btnResume = document.getElementById("btn-resume");
+      this.btnPauseRestart = document.getElementById("btn-pause-restart");
+      this.btnPauseMenu = document.getElementById("btn-pause-menu");
       this.elRewardTitle = document.getElementById("reward-title");
       this.elRewardDesc = document.getElementById("reward-desc");
       this.btnRewardWatch = document.getElementById("btn-reward-watch");
@@ -130,6 +163,7 @@
       this.elStartSecondLabel = document.getElementById("start-second-label");
       this.elStartBestRound = document.getElementById("start-best-round");
       this.elThemeGrid = document.getElementById("theme-grid");
+      this.skinBtns = Array.from(document.querySelectorAll(".skin-btn"));
 
       this.elClearTitle = document.getElementById("clear-round-title");
       this.elClearBonus = document.getElementById("clear-bonus-text");
@@ -154,14 +188,24 @@
       this.endlessWavesBest = this._loadInt(STORAGE_KEYS.endlessWaves, 1);
       this.themeId = this._loadString(STORAGE_KEYS.theme, "ocean");
       if (!this.themes[this.themeId]) this.themeId = "ocean";
+      this.bubbleSkin = this._loadString(STORAGE_KEYS.bubbleSkin, "crystal");
+      if (!["crystal", "fruits", "flowers"].includes(this.bubbleSkin)) this.bubbleSkin = "crystal";
       this.difficultyId = this._loadString(STORAGE_KEYS.difficulty, "medium");
       if (!DIFFICULTIES[this.difficultyId]) this.difficultyId = "medium";
       this.playerName = this._loadString(STORAGE_KEYS.playerName, "").trim();
       this.nameAsked = this._loadString(STORAGE_KEYS.nameAsked, "") === "1";
+      this.customTimerSec = this._loadInt(STORAGE_KEYS.customTimerSec, 0);
+      if (this.customTimerSec > 0 && this.customTimerSec < 10) this.customTimerSec = 10;
+      if (this.customTimerSec > 600) this.customTimerSec = 600;
+      this.totalStars = this._loadInt(STORAGE_KEYS.totalStars, 0);
+      this.streakDays = this._loadInt(STORAGE_KEYS.streakDays, 0);
+      this.lastClaimDate = this._loadString(STORAGE_KEYS.lastClaimDate, "");
+      this.roundsSinceGift = this._loadInt(STORAGE_KEYS.roundsSinceGift, 0);
 
       // Game mode & state
       this.gameMode = "stage"; // "stage" | "endless"
       this.mode = "start";     // "start" | "playing" | "stage_clear" | "game_over"
+      this.isPaused = false;
       this.score = 0;
       this.round = 1;          // Round in Stage Mode, Wave in Endless Mode
       this.beatBestThisRun = false;
@@ -172,14 +216,26 @@
       this.visualCeilingY = 0;
       this.shotsPerDrop = 6;
       this.shotsUntilDrop = 6;
-      this.roundTimeMax = 50;
-      this.roundTimeLeft = 50;
-      this.dropIntervalSec = 13;
-      this.dropTimer = 13;
+      const initialDiff = DIFFICULTIES[this.difficultyId] || DIFFICULTIES.medium;
+      this.roundTimeMax = this.customTimerSec > 0 ? this.customTimerSec : initialDiff.roundTimeSec;
+      this.roundTimeLeft = this.roundTimeMax;
+      this.roundElapsedSec = 0;
+      this.dropIntervalSec = 15;
+      this.dropTimer = 15;
       this.comboCount = 0;
       this.comboStreak = 0;
       this.feverShots = 0;
       this.nearDanger = false;
+      this.roundGoalType = "clear";
+      this.pearlsTotal = 0;
+      this.pearlsFreed = 0;
+      this.roundStartScore = 0;
+      this.starThresholds = [300, 700, 1200];
+      this.pendingStartBoost = null;
+      this.giftClaimedThisStage = false;
+      this._lastTimerHudStr = "";
+      this._lastTimerHudCustom = null;
+      this._lastTimerHudUrgent = null;
 
       // Power-ups & Rewarded Ad State
       this.powerCharge = 0;
@@ -210,6 +266,10 @@
       this.pointerDownTime = 0;
       this.trajectory = null;
       this.shot = null;
+      this.queuedShot = null;
+      this._aimDirty = false;
+      this._lastAimPoint = null;
+      this._canvasRect = null;
 
       // FX & Buckets
       this.buckets = [];
@@ -241,6 +301,8 @@
       this._lastFrameTime = 0;
 
       this._applyTheme(this.themeId);
+      this.renderer.setBubbleSkin(this.bubbleSkin);
+      this._syncSkinUI();
       this._syncDifficultyUI();
       this._applyTranslations();
       this._bindUI();
@@ -327,7 +389,7 @@
         btn.innerHTML = `
           <span class="theme-swatch" style="background:${t.swatch}"></span>
           <span class="theme-name">${t.name}</span>
-          <span class="theme-lock">${unlocked ? (this.themeId === id ? "Active" : "Select") : "🔒 " + this._themeUnlockHint(id)}</span>
+          <span class="theme-lock">${unlocked ? (this.themeId === id ? this._t("active") : this._t("select")) : "🔒 " + this._themeUnlockHint(id)}</span>
         `;
         btn.addEventListener("click", () => {
           if (!unlocked) return;
@@ -370,6 +432,7 @@
 
       this.btnLang.addEventListener("click", () => {
         this.sound.unlock();
+        if (this.overlaySettings) this.overlaySettings.classList.add("hidden");
         this._renderLangPicker();
         this.overlayLang.classList.remove("hidden");
       });
@@ -378,10 +441,39 @@
         this.overlayLang.classList.add("hidden");
       });
 
+      if (this.btnSettings) {
+        this.btnSettings.addEventListener("click", () => {
+          if (this.isWatchingRewardAd) return;
+          this.sound.unlock();
+          this._syncSoundIcon();
+          if (this.overlaySettings) this.overlaySettings.classList.remove("hidden");
+        });
+      }
+
+      if (this.btnCloseSettings) {
+        this.btnCloseSettings.addEventListener("click", () => {
+          if (this.overlaySettings) this.overlaySettings.classList.add("hidden");
+        });
+      }
+
       this.btnTheme.addEventListener("click", () => {
         this.sound.unlock();
+        this._syncSkinUI();
         this._renderThemePicker();
         this.overlayThemes.classList.remove("hidden");
+      });
+
+      this.skinBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const skin = btn.getAttribute("data-skin");
+          if (!skin || !["crystal", "fruits", "flowers"].includes(skin)) return;
+          this.bubbleSkin = skin;
+          this._saveString(STORAGE_KEYS.bubbleSkin, skin);
+          this.renderer.setBubbleSkin(skin);
+          this._syncSkinUI();
+          this.sound.unlock();
+          this.sound.swap();
+        });
       });
 
       document.getElementById("btn-close-themes").addEventListener("click", () => {
@@ -389,9 +481,128 @@
       });
 
       this.btnRestart.addEventListener("click", () => {
+        if (this.isWatchingRewardAd) return;
         this.sound.unlock();
+        if (this.overlaySettings) this.overlaySettings.classList.add("hidden");
         this.startNewGame();
       });
+
+      if (this.btnPause) {
+        this.btnPause.addEventListener("click", () => {
+          if (this.mode !== "playing" || this.isWatchingRewardAd) return;
+          this.sound.unlock();
+          this.isPaused = true;
+          if (this.overlayPause) this.overlayPause.classList.remove("hidden");
+        });
+      }
+
+      if (this.btnResume) {
+        this.btnResume.addEventListener("click", () => {
+          this.isPaused = false;
+          if (this.overlayPause) this.overlayPause.classList.add("hidden");
+        });
+      }
+
+      if (this.btnPauseRestart) {
+        this.btnPauseRestart.addEventListener("click", () => {
+          this.isPaused = false;
+          this.startNewGame();
+        });
+      }
+
+      if (this.btnPauseMenu) {
+        this.btnPauseMenu.addEventListener("click", () => {
+          this.isPaused = false;
+          this._clearPendingTimers();
+          this.mode = "start";
+          this._hideAllOverlays();
+          this._updateStartModal();
+          this.overlayStart.classList.remove("hidden");
+        });
+      }
+
+      if (this.btnChooseTime) {
+        this.btnChooseTime.addEventListener("click", () => {
+          if (this.isWatchingRewardAd) return;
+          this.sound.unlock();
+          this._syncTimerPickerUI();
+          if (this.overlayTimer) this.overlayTimer.classList.remove("hidden");
+        });
+      }
+
+      if (this.btnTimerAuto) {
+        this.btnTimerAuto.addEventListener("click", () => {
+          this.sound.unlock();
+          this.sound.swap();
+          this._applyCustomTimer(0);
+        });
+      }
+
+      this.timerPresetBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const sec = parseInt(btn.getAttribute("data-sec"), 10);
+          if (!Number.isFinite(sec) || sec <= 0) return;
+          this.sound.unlock();
+          this.sound.swap();
+          this._applyCustomTimer(sec);
+        });
+      });
+
+      const bindStepper = (btn, delta) => {
+        if (!btn) return;
+        let holdTimeout = null;
+        let repeatInterval = null;
+        const stopHold = () => {
+          if (holdTimeout) { clearTimeout(holdTimeout); holdTimeout = null; }
+          if (repeatInterval) { clearInterval(repeatInterval); repeatInterval = null; }
+        };
+        btn.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          this.sound.unlock();
+          stopHold();
+          this._stepCustomSec(delta);
+          holdTimeout = setTimeout(() => {
+            repeatInterval = setInterval(() => this._stepCustomSec(delta), 65);
+          }, 350);
+        });
+        btn.addEventListener("pointerup", stopHold);
+        btn.addEventListener("pointercancel", stopHold);
+        btn.addEventListener("pointerleave", stopHold);
+        btn.addEventListener("blur", stopHold);
+      };
+      bindStepper(this.btnSecDown, -1);
+      bindStepper(this.btnSecUp, 1);
+
+      if (this.btnApplyCustomSec) {
+        this.btnApplyCustomSec.addEventListener("click", () => {
+          const val = parseInt(this.inputCustomSec ? this.inputCustomSec.value : "", 10);
+          if (!Number.isFinite(val) || val < 10) return;
+          this.sound.unlock();
+          this.sound.swap();
+          this._applyCustomTimer(val);
+        });
+      }
+
+      if (this.btnCloseTimer) {
+        this.btnCloseTimer.addEventListener("click", () => {
+          if (this.overlayTimer) this.overlayTimer.classList.add("hidden");
+        });
+      }
+
+      if (this.btnClaimDaily) {
+        this.btnClaimDaily.addEventListener("click", () => {
+          this.sound.unlock();
+          this._claimDailyBonus();
+        });
+      }
+
+      if (this.btnOpenGift) {
+        this.btnOpenGift.addEventListener("click", () => {
+          if (this.giftClaimedThisStage) return;
+          this.sound.unlock();
+          this._claimStageGiftBox();
+        });
+      }
 
       this.modeBtnStage.addEventListener("click", () => {
         this.gameMode = "stage";
@@ -413,6 +624,7 @@
 
       this.diffBtns.forEach((btn) => {
         btn.addEventListener("click", () => {
+          if (this.isWatchingRewardAd) return;
           const id = btn.getAttribute("data-diff");
           if (!DIFFICULTIES[id]) return;
           const changed = this.difficultyId !== id;
@@ -445,9 +657,9 @@
         this._watchRewardedAd("double_bonus", this.btnDoubleBonus, () => {
           this.doubleBonusClaimed = true;
           this._addScore(this.lastStageBonus);
-          this.elClearBonus.textContent = `+${(this.lastStageBonus * 2).toLocaleString()} (2x Bonus Claimed!)`;
+          this.elClearBonus.textContent = this._t("doubleBonusClaimedText", { n: (this.lastStageBonus * 2).toLocaleString() });
           this.elClearScore.textContent = this.score.toLocaleString();
-          this.btnDoubleBonus.textContent = "✓ 2x BONUS CLAIMED!";
+          this.btnDoubleBonus.textContent = this._t("bonusClaimedBtn");
           this.btnDoubleBonus.disabled = true;
           this.sound.stageClear();
         });
@@ -471,13 +683,13 @@
           if (offer === "swaps") {
             this.swapsLeft += 5;
             this.sound.powerUpArm();
-            this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.45, "+5 SWAPS!", "#10b981", 26, true);
+            this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.45, this._t("calloutSwaps"), "#10b981", 26, true);
           } else if (offer === "powerup") {
             this.powerCharge = this.powerChargeMax;
             this.activeSpecial = this.readyPowerType;
             this.swapAnim = 1.0;
             this.sound.powerUpArm();
-            this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.45, this.readyPowerType.toUpperCase() + " READY!", "#f59e0b", 26, true);
+            this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.45, this.readyPowerType.toUpperCase() + "!", "#f59e0b", 26, true);
           }
         });
       });
@@ -501,9 +713,39 @@
         this.overlayStart.classList.remove("hidden");
       });
 
+      const resetPointer = () => {
+        this.isAiming = false;
+        this.aimCancelled = false;
+        this.activePointerId = null;
+        this.trajectory = null;
+        this.queuedShot = null;
+        this._aimDirty = false;
+        this._lastAimPoint = null;
+      };
+      global.addEventListener("blur", resetPointer);
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          resetPointer();
+          if (this.mode === "playing" && !this.isWatchingRewardAd) {
+            this.isPaused = true;
+            if (this.overlayPause) this.overlayPause.classList.remove("hidden");
+          }
+        } else {
+          this._lastFrameTime = performance.now();
+        }
+      });
+
+      if (typeof ResizeObserver === "function" && this.boardFrame) {
+        this._resizeObserver = new ResizeObserver(() => this._handleResize());
+        this._resizeObserver.observe(this.boardFrame);
+      }
+      if (global.visualViewport) {
+        global.visualViewport.addEventListener("resize", () => this._handleResize());
+      }
       global.addEventListener("resize", () => this._handleResize());
       global.addEventListener("orientationchange", () => {
-        setTimeout(() => this._handleResize(), 120);
+        this._handleResize();
+        setTimeout(() => this._handleResize(), 180);
       });
     }
 
@@ -520,6 +762,7 @@
         this.overlayStart.classList.remove("hidden");
       }
       this._syncPlayerGreeting();
+      this._syncTimerSubText();
     }
 
     _syncPlayerGreeting() {
@@ -530,6 +773,14 @@
       } else {
         this.btnPlayerGreeting.classList.add("hidden");
       }
+    }
+
+    _syncTimerSubText() {
+      const el = document.getElementById("timer-sub");
+      if (!el) return;
+      el.textContent = this.playerName
+        ? this._t("timerSubNamed", { name: this.playerName })
+        : this._t("timerSub");
     }
 
     _t(key, params) {
@@ -586,6 +837,40 @@
       setText("btn-reward-cancel", t("noThanks"));
       setText("reward-badge", t("freeBoost"));
       setText("gameover-new-best", t("newBest"));
+      setText("lbl-start-best", t("bestScore"));
+      setText("lbl-clear-score", t("score"));
+      setText("lbl-clear-next", t("nextStageLabel"));
+      setText("lbl-over-score", t("finalScore"));
+      setText("lbl-over-best", t("bestScore"));
+      setText("lbl-start-stars", t("starsLabel"));
+      setText("btn-choose-time", "⏱ " + t("chooseTime"));
+      setText("timer-title", t("timerTitle"));
+      this._syncTimerSubText();
+      setText("btn-timer-auto", t("timerAutoBtn"));
+      setText("btn-apply-custom-sec", t("timerApply"));
+      setText("btn-close-timer", t("done"));
+      if (this.inputCustomSec) this.inputCustomSec.placeholder = t("timerCustomPlaceholder");
+      setText("pause-title", t("pausedTitle"));
+      setText("pause-sub", t("pausedSub"));
+      setText("btn-resume", t("resume"));
+      setText("btn-pause-restart", t("restart"));
+      setText("btn-pause-menu", t("changeMode"));
+      setText("lbl-btn-theme", t("themesShort"));
+      setText("settings-title", t("settingsTitle"));
+      setText("btn-lang", t("changeLanguage"));
+      setText("btn-restart", t("restartGame"));
+      setText("btn-close-settings", t("done"));
+      setText("lbl-bubble-style", t("bubbleStyleLabel"));
+      this.skinBtns.forEach((btn) => {
+        const s = btn.getAttribute("data-skin");
+        if (s === "crystal") btn.textContent = t("skinCrystal");
+        else if (s === "fruits") btn.textContent = t("skinFruits");
+        else if (s === "flowers") btn.textContent = t("skinFlowers");
+      });
+      this._syncSkinUI();
+      this._syncSoundIcon();
+      this._syncDailyStreakUI();
+      this._updateTimerHUD(true);
 
       const startSub = document.querySelector("#overlay-start .modal-subtitle");
       if (startSub) startSub.textContent = t("startSub");
@@ -610,6 +895,14 @@
       return DIFFICULTIES[this.difficultyId] || DIFFICULTIES.medium;
     }
 
+    _syncSkinUI() {
+      this.skinBtns.forEach((btn) => {
+        const active = btn.getAttribute("data-skin") === this.bubbleSkin;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-checked", active ? "true" : "false");
+      });
+    }
+
     _syncDifficultyUI() {
       const cfg = this._getDifficulty();
       this.diffBtns.forEach((btn) => {
@@ -629,36 +922,46 @@
       this.iconSoundOff.classList.toggle("hidden", !muted);
       this.btnSound.classList.toggle("is-muted", muted);
       this.btnSound.setAttribute("aria-pressed", muted ? "true" : "false");
+      if (this.elSoundState) {
+        this.elSoundState.textContent = this._t(muted ? "soundOff" : "soundOn");
+      }
     }
 
     _handleResize() {
       const rect = this.boardFrame.getBoundingClientRect();
-      const width = Math.max(260, Math.floor(rect.width));
-      const height = Math.max(380, Math.floor(rect.height));
+      if (rect.width < 10 || rect.height < 10) return;
+      this._canvasRect = this.canvas.getBoundingClientRect();
+      const width = Math.floor(rect.width);
+      const height = Math.floor(rect.height);
 
+      const isCompactH = height < 460;
       const horizontalPad = 4;
-      const maxPlayWidth = Math.min(width - horizontalPad * 2, height * 0.82);
-      const playWidth = Math.max(240, maxPlayWidth);
+      const widthRatio = isCompactH ? 1.12 : 0.84;
+      const maxPlayWidth = Math.min(width - horizontalPad * 2, height * widthRatio);
+      const playWidth = Math.max(160, maxPlayWidth);
       const playLeft = (width - playWidth) / 2;
       const playRight = playLeft + playWidth;
-      const playTop = 26;
+      const playTop = isCompactH ? 12 : Math.max(20, Math.min(26, Math.round(height * 0.045)));
 
       const diameter = playWidth / COLS;
       const radius = diameter / 2;
       const rowH = radius * SQRT3;
 
-      const launcherAreaH = Math.max(82, radius * 4.8);
       const launcherX = playLeft + playWidth / 2;
-      const launcherY = height - launcherAreaH * 0.56;
-      const sideOffset = Math.max(radius * 3.1, playWidth * 0.31);
+      const launcherY = isCompactH
+        ? height - Math.max(24, radius * 1.68)
+        : height - Math.max(76, radius * 4.6) * 0.56;
+      const sideOffset = Math.min(playWidth * 0.35, Math.max(radius * 2.8, playWidth * 0.31));
       const nextX = launcherX - sideOffset;
       const nextY = launcherY + 2;
       const powerX = launcherX + sideOffset;
       const powerY = launcherY + 2;
 
-      const bucketH = 22;
-      const bucketY = launcherY - radius * 2.25 - bucketH * 0.5;
-      const dangerY = bucketY - 10;
+      const bucketH = isCompactH ? 15 : Math.max(18, Math.min(22, Math.round(radius * 1.35)));
+      const bucketY = isCompactH
+        ? launcherY - radius * 1.72 - bucketH * 0.5
+        : launcherY - radius * 2.25 - bucketH * 0.5;
+      const dangerY = Math.max(playTop + rowH * 4, bucketY - (isCompactH ? 6 : 10));
 
       this.metrics = {
         width, height,
@@ -684,8 +987,27 @@
       this.visualCeilingY = this.ceilingSteps * rowH;
       this.renderer.resize(width, height, radius);
 
+      if (this.shot) {
+        const s = this.shot;
+        const minX = playLeft + radius;
+        const maxX = playRight - radius;
+        s.x = Math.max(minX, Math.min(maxX, s.x));
+        s.y = Math.max(playTop + radius, Math.min(launcherY, s.y));
+        if (s.points && s.points.length > 0) {
+          for (let i = 0; i < s.points.length; i++) {
+            s.points[i].x = Math.max(minX, Math.min(maxX, s.points[i].x));
+          }
+          if (s.targetCell) {
+            const snapped = this.cellToPhysicsXY(s.targetCell.r, s.targetCell.c);
+            s.points[s.points.length - 1].x = snapped.x;
+            s.points[s.points.length - 1].y = snapped.y;
+          }
+        }
+      }
+
       if (this.isAiming && !this.aimCancelled) {
         this.trajectory = this._traceShot(launcherX, launcherY, this.aimAngle, this.activeSpecial === "fireball");
+        this._aimDirty = false;
       }
     }
 
@@ -766,7 +1088,7 @@
         if (!row) continue;
         for (let c = 0; c < row.length; c++) {
           const cell = row[c];
-          if (cell && cell.obstacle !== "stone") {
+          if (cell && cell.obstacle !== "stone" && cell.specialTile !== "pearl" && cell.specialTile !== "rainbow") {
             present.add(cell.color);
           }
         }
@@ -828,6 +1150,7 @@
     }
 
     _setupRound(roundNum) {
+      this.isPaused = false;
       this.grid = [];
       this.parityOffset = 0;
       this.ceilingSteps = 0;
@@ -839,12 +1162,31 @@
       this.activeSpecial = null;
       this.swapsLeft = 5;
       this.doubleBonusClaimed = false;
+      this.giftClaimedThisStage = false;
       this.powerCharge = roundNum === 1 ? 1 : 0; // slight head-start on Round 1
       this.readyPowerType = POWER_CYCLE[this.powerCycleIdx % POWER_CYCLE.length];
 
+      if (this.pendingStartBoost) {
+        if (this.pendingStartBoost.swaps) this.swapsLeft += this.pendingStartBoost.swaps;
+        if (this.pendingStartBoost.power) {
+          this.readyPowerType = this.pendingStartBoost.power;
+          this.powerCharge = this._getDifficulty().powerChargeMax;
+          this.activeSpecial = this.pendingStartBoost.power;
+        }
+        if (this.pendingStartBoost.bonus) {
+          this._addScore(this.pendingStartBoost.bonus);
+        }
+        this.pendingStartBoost = null;
+      }
+
       this.shot = null;
+      this.queuedShot = null;
       this.isAiming = false;
       this.aimCancelled = false;
+      this.activePointerId = null;
+      this._aimDirty = false;
+      this._lastAimPoint = null;
+      this._canvasRect = null;
       this.trajectory = null;
       this.particles = [];
       this.popRings = [];
@@ -865,10 +1207,13 @@
       const stageShots = Math.max(diff.shotsMin, diff.shotsBase - Math.floor((roundNum - 1) / 3));
       this.shotsPerDrop = isEndless ? Math.max(diff.shotsMin, diff.shotsBase) : stageShots;
       this.shotsUntilDrop = this.shotsPerDrop;
-      // Round countdown timer (75s Easy / 50s Medium / 30s Hard) + synced ceiling drop interval
-      this.roundTimeMax = diff.roundTimeSec;
+      // Custom Timer (>0 = Countdown limit chosen by player) vs Auto (>0 display timer, NEVER ends game)
+      this.roundTimeMax = this.customTimerSec > 0 ? this.customTimerSec : diff.roundTimeSec;
       this.roundTimeLeft = this.roundTimeMax;
-      this.dropIntervalSec = Math.max(5.0, diff.dropIntervalSec - (roundNum - 1) * 0.45);
+      this.roundElapsedSec = 0;
+      this.dropIntervalSec = diff.dropIntervalSec > 0
+        ? Math.max(5.5, diff.dropIntervalSec - (roundNum - 1) * 0.45)
+        : 0;
       this.dropTimer = this.dropIntervalSec;
 
       const patternIndex = isEndless ? 0 : (roundNum - 1) % 6;
@@ -932,6 +1277,66 @@
       }
 
       this._removeUnanchoredSilent();
+
+      // Place exciting on-board Special Tiles (Pearls on even Stage rounds, +8s Time tiles, On-Board Rainbow)
+      this.roundGoalType = "clear";
+      this.pearlsTotal = 0;
+      this.pearlsFreed = 0;
+
+      const pickBoardCells = () => {
+        const list = [];
+        for (let rr = 1; rr < this.grid.length; rr++) {
+          const row = this.grid[rr];
+          if (!row) continue;
+          for (let cc = 0; cc < row.length; cc++) {
+            const c = row[cc];
+            if (c && !c.obstacle && !c.specialTile) list.push({ r: rr, c: cc, cell: c });
+          }
+        }
+        return list;
+      };
+
+      if (!isEndless && roundNum % 2 === 0) {
+        const midR = Math.max(1, Math.min(this.grid.length - 2, 2));
+        const row = this.grid[midR];
+        if (row && row.length >= 7) {
+          const targetCols = [2, Math.floor(row.length / 2), row.length - 3];
+          targetCols.forEach((cc) => {
+            if (row[cc]) {
+              row[cc].obstacle = null;
+              row[cc].bonus = 1;
+              row[cc].specialTile = "pearl";
+              this.pearlsTotal++;
+            }
+          });
+          if (this.pearlsTotal > 0) this.roundGoalType = "pearls";
+        }
+      }
+
+      const poolAfterPearls = pickBoardCells();
+      if (poolAfterPearls.length >= 2) {
+        const timePick = poolAfterPearls[Math.floor(poolAfterPearls.length * 0.35)];
+        if (timePick) {
+          timePick.cell.specialTile = "time";
+          timePick.cell.bonus = 1;
+        }
+      }
+      if ((roundNum >= 2 || isEndless) && poolAfterPearls.length >= 4) {
+        const rbPick = poolAfterPearls[Math.floor(poolAfterPearls.length * 0.72)];
+        if (rbPick && !rbPick.cell.specialTile) {
+          rbPick.cell.specialTile = "rainbow";
+          rbPick.cell.bonus = 1;
+        }
+      }
+
+      const bCount = this._countBoardBubbles();
+      const baseTarget = Math.max(250, bCount * 28);
+      this.starThresholds = [Math.round(baseTarget * 0.45), baseTarget, Math.round(baseTarget * 1.6)];
+      this.roundStartScore = this.score;
+
+      this._syncGoalAndStarsHUD();
+      this._updateTimerHUD(true);
+
       this.activeColor = this._pickNextColor(colorCount);
       this.nextColor = this._pickNextColor(colorCount);
       if (this.activeColor === this.nextColor) {
@@ -1035,51 +1440,67 @@
       this.canvas.addEventListener("pointercancel", (e) => this._onPointerCancel(e));
     }
 
-    _getCanvasPoint(e) {
-      const rect = this.canvas.getBoundingClientRect();
-      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    _getCanvasPoint(e, refresh) {
+      if (refresh || !this._canvasRect) {
+        this._canvasRect = this.canvas.getBoundingClientRect();
+      }
+      return { x: e.clientX - this._canvasRect.left, y: e.clientY - this._canvasRect.top };
     }
 
     _onPointerDown(e) {
-      if (this.mode !== "playing") return;
+      if (this.mode !== "playing" || this.isPaused) return;
       this.sound.unlock();
-      if (this.activePointerId !== null) return;
+      if (this.isAiming && this.activePointerId !== null) return;
+      this.activePointerId = null;
 
-      const pt = this._getCanvasPoint(e);
+      const pt = this._getCanvasPoint(e, true);
       const { nextX, nextY, powerX, powerY, launcherX, launcherY, radius } = this.metrics;
 
       // 1. Tap NEXT preview to swap / change shooter bubble color
-      if (!this.shot && Math.hypot(pt.x - nextX, pt.y - nextY) <= radius * 1.65) {
-        this._changeShooterColor();
+      if (Math.hypot(pt.x - nextX, pt.y - nextY) <= radius * 1.65) {
+        if (!this.shot) this._changeShooterColor();
         return;
       }
 
       // 2. Tap Power-Up orb to arm / disarm ready Power-Up
-      if (!this.shot && Math.hypot(pt.x - powerX, pt.y - powerY) <= radius * 1.65) {
-        this._togglePowerUpArm();
+      if (Math.hypot(pt.x - powerX, pt.y - powerY) <= radius * 1.65) {
+        if (!this.shot) this._togglePowerUpArm();
         return;
       }
-
-      if (this.shot) return;
 
       this.activePointerId = e.pointerId;
       this.pointerDownX = pt.x;
       this.pointerDownY = pt.y;
       this.pointerDownTime = performance.now();
-      this.pointerDownOnLauncher = Math.hypot(pt.x - launcherX, pt.y - launcherY) <= radius * 1.6;
+      this.pointerDownOnLauncher = !this.shot && Math.hypot(pt.x - launcherX, pt.y - launcherY) <= radius * 1.25;
 
       try {
         this.canvas.setPointerCapture(e.pointerId);
       } catch (_err) {}
 
       this.isAiming = true;
-      this._updateAimFromPoint(pt.x, pt.y, false);
+      this._lastAimPoint = pt;
+      this._updateAimFromPoint(pt.x, pt.y, false, true);
     }
 
     _onPointerMove(e) {
-      if (!this.isAiming || e.pointerId !== this.activePointerId) return;
-      const pt = this._getCanvasPoint(e);
-      this._updateAimFromPoint(pt.x, pt.y, true);
+      if (!this.isAiming) {
+        if (e.pointerType === "mouse" && this.mode === "playing" && !this.isPaused) {
+          const pt = this._getCanvasPoint(e, false);
+          const { launcherX, launcherY, radius } = this.metrics;
+          let dx = pt.x - launcherX;
+          let dy = pt.y - launcherY;
+          if (dy > -radius * 0.25) dy = -radius * 0.25;
+          let angle = Math.atan2(dy, dx);
+          if (angle > 0) angle = dx >= 0 ? MAX_AIM_ANGLE : MIN_AIM_ANGLE;
+          this.aimAngle = Math.max(MIN_AIM_ANGLE, Math.min(MAX_AIM_ANGLE, angle));
+        }
+        return;
+      }
+      if (e.pointerId !== this.activePointerId) return;
+      const pt = this._getCanvasPoint(e, false);
+      this._lastAimPoint = pt;
+      this._updateAimFromPoint(pt.x, pt.y, true, false);
     }
 
     _onPointerUp(e) {
@@ -1089,27 +1510,36 @@
       const elapsed = performance.now() - this.pointerDownTime;
 
       // Quick tap directly on the shooter bubble changes its color instead of firing!
-      if (this.pointerDownOnLauncher && dragDist < 11 && elapsed < 280) {
+      if (this.pointerDownOnLauncher && !this.shot && dragDist < 8 && elapsed < 240) {
         this.isAiming = false;
         this.aimCancelled = false;
         this.activePointerId = null;
+        this._aimDirty = false;
+        this._lastAimPoint = null;
         this.trajectory = null;
         try { this.canvas.releasePointerCapture(e.pointerId); } catch (_err) {}
         this._changeShooterColor();
         return;
       }
 
-      this._updateAimFromPoint(pt.x, pt.y, false);
-      const shouldFire = !this.aimCancelled && !this.shot && this.trajectory &&
+      this._updateAimFromPoint(pt.x, pt.y, false, true);
+      const canFireNow = !this.aimCancelled && !this.shot && this.trajectory &&
         (this.trajectory.targetCell || this.activeSpecial === "fireball");
+      const shouldQueue = !this.aimCancelled && !!this.shot;
+      const queuedAngle = this.aimAngle;
 
       this.isAiming = false;
       this.aimCancelled = false;
       this.activePointerId = null;
+      this._aimDirty = false;
+      this._lastAimPoint = null;
+      this._canvasRect = null;
       try { this.canvas.releasePointerCapture(e.pointerId); } catch (_err) {}
 
-      if (shouldFire) {
+      if (canFireNow) {
         this._fireShot(this.trajectory);
+      } else if (shouldQueue) {
+        this.queuedShot = { angle: queuedAngle, time: performance.now() };
       }
       this.trajectory = null;
     }
@@ -1119,6 +1549,10 @@
       this.isAiming = false;
       this.aimCancelled = false;
       this.activePointerId = null;
+      this._aimDirty = false;
+      this._lastAimPoint = null;
+      this._canvasRect = null;
+      this.queuedShot = null;
       this.trajectory = null;
     }
 
@@ -1177,14 +1611,14 @@
       if (this.mode !== "playing" || this.isWatchingRewardAd) return;
       this.pendingRewardOffer = type;
       if (type === "swaps") {
-        this.elRewardTitle.textContent = "Out of Color Swaps!";
-        this.elRewardDesc.textContent = "Watch a short video ad to get +5 free color swaps right now.";
-        this.btnRewardWatch.textContent = "▶ WATCH AD — +5 SWAPS";
+        this.elRewardTitle.textContent = this._t("outOfSwapsTitle");
+        this.elRewardDesc.textContent = this._t("outOfSwapsDesc");
+        this.btnRewardWatch.textContent = this._t("watchAdSwaps");
       } else {
         const pName = this.readyPowerType.charAt(0).toUpperCase() + this.readyPowerType.slice(1);
-        this.elRewardTitle.textContent = `Instant ${pName} Orb!`;
-        this.elRewardDesc.textContent = `Watch a short video ad to charge & arm ${pName} immediately.`;
-        this.btnRewardWatch.textContent = `▶ WATCH AD — GET ${pName.toUpperCase()}`;
+        this.elRewardTitle.textContent = this._t("instantPowerTitle", { p: pName });
+        this.elRewardDesc.textContent = this._t("instantPowerDesc", { p: pName });
+        this.btnRewardWatch.textContent = this._t("watchAdPower", { p: pName.toUpperCase() });
       }
       this.btnRewardWatch.disabled = false;
       this.overlayReward.classList.remove("hidden");
@@ -1195,7 +1629,7 @@
       const origText = buttonEl ? buttonEl.textContent : "";
       if (buttonEl) {
         buttonEl.disabled = true;
-        buttonEl.textContent = "LOADING AD...";
+        buttonEl.textContent = this._t("loadingAd");
       }
       global.BubbleBridge.requestRewardedAd(rewardType, (granted) => {
         this.isWatchingRewardAd = false;
@@ -1223,7 +1657,8 @@
         let hadAny = false;
         for (let c = 0; c < row.length; c++) {
           if (row[c]) {
-            const pos = this.cellToXY(r, c);
+            const pos = this.cellToPhysicsXY(r, c);
+            this._onCellRemoved(row[c], pos);
             this._spawnPopBurst(pos.x, pos.y, row[c].color);
             row[c] = null;
             hadAny = true;
@@ -1233,16 +1668,18 @@
       }
 
       this.ceilingSteps = Math.max(0, this.ceilingSteps - 2);
-      this.roundTimeLeft = Math.max(20, Math.min(this.roundTimeMax, this.roundTimeLeft + 20));
+      if (this.customTimerSec > 0) {
+        this.roundTimeLeft = Math.max(20, Math.min(this.roundTimeMax + 20, this.roundTimeLeft + 20));
+      }
       this.dropTimer = this.dropIntervalSec;
       this.shotsUntilDrop = this.shotsPerDrop;
       this.nearDanger = false;
 
       this._detachFloatingBubbles();
-      this._advanceShooterQueue(false);
+      this._postShotCheck(true, false);
       this.sound.feverStart();
       this._triggerShake(0.22, 5.5);
-      this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.42, "CONTINUED +20s!", "#10b981", 26, true);
+      this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.42, this._t("calloutContinued"), "#10b981", 26, true);
     }
 
     /**
@@ -1257,10 +1694,11 @@
       this.sound.powerUpArm();
     }
 
-    _updateAimFromPoint(px, py, allowTick) {
+    _updateAimFromPoint(px, py, allowTick, traceNow) {
       const { launcherX, launcherY, radius } = this.metrics;
-      if (py > launcherY + radius * 0.65) {
+      if (py > launcherY + radius * 1.35) {
         this.aimCancelled = true;
+        this._aimDirty = false;
         this.trajectory = null;
         return;
       }
@@ -1275,12 +1713,17 @@
       angle = Math.max(MIN_AIM_ANGLE, Math.min(MAX_AIM_ANGLE, angle));
       this.aimAngle = angle;
 
-      if (allowTick && Math.abs(angle - this.lastTickAngle) >= 0.085) {
+      if (allowTick && Math.abs(angle - this.lastTickAngle) >= 0.14) {
         this.lastTickAngle = angle;
         this.sound.aimTick(false);
       }
 
-      this.trajectory = this._traceShot(launcherX, launcherY, angle, this.activeSpecial === "fireball");
+      if (traceNow !== false) {
+        this.trajectory = this._traceShot(launcherX, launcherY, angle, this.activeSpecial === "fireball");
+        this._aimDirty = false;
+      } else {
+        this._aimDirty = true;
+      }
     }
 
     /* ========================================================================
@@ -1296,18 +1739,24 @@
 
       const hitDist = diameter * 0.87;
       const hitDistSq = hitDist * hitDist;
-      const step = Math.max(2.5, radius * 0.22);
+      const step = Math.max(4.0, radius * 0.34);
 
       let x = startX;
       let y = startY;
+      let prevX = startX;
+      let prevY = startY;
+      let snapX = startX;
+      let snapY = startY;
       let vx = Math.cos(angle);
       let vy = Math.sin(angle);
 
       const points = [{ x, y, bounce: false }];
       let bounces = 0;
-      const maxSteps = 900;
+      const maxSteps = 650;
 
       for (let s = 0; s < maxSteps; s++) {
+        prevX = x;
+        prevY = y;
         const nextX = x + vx * step;
         const nextY = y + vy * step;
 
@@ -1322,19 +1771,27 @@
             const ct = Math.abs(nextY - y) > 1e-6 ? Math.max(0, Math.min(1, (ceilY - y) / (nextY - y))) : 0;
             x = Math.max(minX, Math.min(maxX, x + (nextX - x) * ct));
             y = ceilY;
+            snapX = x;
+            snapY = y;
             break;
           }
 
           x = wallX;
           y = hitY;
           if (!isFireball && this._hitsAnyBubble(x, y, hitDistSq)) {
+            snapX = (prevX + x) * 0.5;
+            snapY = (prevY + y) * 0.5;
             break;
           }
 
           vx = -vx;
           bounces++;
           points.push({ x, y, bounce: true });
-          if (bounces > 4) break;
+          if (bounces > 4) {
+            snapX = x;
+            snapY = y;
+            break;
+          }
           continue;
         }
 
@@ -1342,6 +1799,8 @@
           const ct = Math.abs(nextY - y) > 1e-6 ? Math.max(0, Math.min(1, (ceilY - y) / (nextY - y))) : 0;
           x = Math.max(minX, Math.min(maxX, x + (nextX - x) * ct));
           y = ceilY;
+          snapX = x;
+          snapY = y;
           break;
         }
 
@@ -1349,36 +1808,44 @@
         y = nextY;
 
         if (!isFireball && this._hitsAnyBubble(x, y, hitDistSq)) {
+          snapX = (prevX + x) * 0.5;
+          snapY = (prevY + y) * 0.5;
           break;
         }
+        snapX = x;
+        snapY = y;
       }
 
-      const targetCell = isFireball ? null : this._findBestSnapCell(x, y);
+      const targetCell = isFireball ? null : this._findBestSnapCell(snapX, snapY);
       if (targetCell) {
         const snapPos = this.cellToPhysicsXY(targetCell.r, targetCell.c);
         points.push({ x: snapPos.x, y: snapPos.y, bounce: false });
       } else {
-        points.push({ x, y, bounce: false });
+        points.push({ x: snapX, y: snapY, bounce: false });
       }
       return { points, targetCell };
     }
 
     _hitsAnyBubble(x, y, hitDistSq) {
-      const { playTop, radius, rowH } = this.metrics;
-      const targetCeilingY = this.ceilingSteps * rowH;
-      const approxRow = Math.round((y - (playTop + targetCeilingY + radius)) / rowH);
+      const { playLeft, playTop, radius, diameter, rowH } = this.metrics;
+      const baseY = playTop + this.ceilingSteps * rowH + radius;
+      const approxRow = Math.round((y - baseY) / rowH);
       const rStart = Math.max(0, approxRow - 2);
       const rEnd = Math.min(this.grid.length - 1, approxRow + 2);
+      const pOff = this.parityOffset;
 
       for (let r = rStart; r <= rEnd; r++) {
         const row = this.grid[r];
         if (!row) continue;
+        const startX = playLeft + (((r + pOff) & 1) === 1 ? diameter : radius);
+        const cy = baseY + r * rowH;
+        const dy = y - cy;
+        const dySq = dy * dy;
+        if (dySq > hitDistSq) continue;
         for (let c = 0; c < row.length; c++) {
           if (!row[c]) continue;
-          const pos = this.cellToPhysicsXY(r, c);
-          const dx = x - pos.x;
-          const dy = y - pos.y;
-          if (dx * dx + dy * dy <= hitDistSq) return true;
+          const dx = x - (startX + c * diameter);
+          if (dx * dx + dySq <= hitDistSq) return true;
         }
       }
       return false;
@@ -1431,8 +1898,9 @@
        ======================================================================== */
 
     _fireShot(traj) {
+      this.queuedShot = null;
       const pts = traj.points;
-      const speed = Math.max(1000, this.metrics.height * 2.2);
+      const speed = Math.max(2400, this.metrics.height * 4.4);
       const special = this.activeSpecial;
 
       if (special && special !== "fireball") {
@@ -1447,6 +1915,7 @@
         special,
         points: pts,
         targetCell: traj.targetCell,
+        hadBounce: pts.some((p) => p.bounce),
         segIndex: 0,
         segProgress: 0,
         x: pts[0].x,
@@ -1523,11 +1992,12 @@
         const landedColor = s.color;
         const landedSpecial = s.special;
         const target = s.targetCell;
+        const hadBounce = !!s.hadBounce;
         const endX = s.x;
         const endY = s.y;
         const fHits = s.fireballHits;
         this.shot = null;
-        this._resolveLanding(target, landedColor, landedSpecial, endX, endY, fHits);
+        this._resolveLanding(target, landedColor, landedSpecial, endX, endY, fHits, hadBounce);
       }
     }
 
@@ -1539,14 +2009,47 @@
         for (let c = 0; c < row.length; c++) {
           const cell = row[c];
           if (!cell) continue;
-          const pos = this.cellToXY(r, c);
+          const pos = this.cellToPhysicsXY(r, c);
           if ((x - pos.x) ** 2 + (y - pos.y) ** 2 <= hitRadSq) {
             row[c] = null;
             shotObj.fireballHits++;
+            this._onCellRemoved(cell, pos);
             this._spawnPopBurst(pos.x, pos.y, cell.color);
             this._addScore(35 * (this.feverShots > 0 ? 2 : 1));
           }
         }
+      }
+    }
+
+    _onCellRemoved(cell, pos) {
+      if (!cell || !cell.specialTile) return;
+      if (cell.specialTile === "pearl") {
+        this._freePearl(pos.x, pos.y);
+      } else if (cell.specialTile === "time") {
+        this._triggerTimeTileBonus(pos.x, pos.y);
+      }
+    }
+
+    _freePearl(x, y) {
+      this.pearlsFreed += 1;
+      const gain = 250 * (this.feverShots > 0 ? 2 : 1);
+      this._addScore(gain);
+      this.sound.pearlFree();
+      this._spawnPopBurst(x, y, 1);
+      this._spawnFloatText(x, y - 10, this._t("calloutPearl"), "#fbbf24", 19, true);
+      this._syncGoalAndStarsHUD();
+    }
+
+    _triggerTimeTileBonus(x, y) {
+      this.sound.timeBonus();
+      this.roundTimeLeft = Math.min(this.roundTimeMax + 8, this.roundTimeLeft + 8);
+      this._updateTimerHUD(true);
+      if (this.customTimerSec > 0) {
+        this._spawnFloatText(x, y - 10, this._t("calloutTimePlus"), "#06b6d4", 19, true);
+      } else {
+        this.ceilingSteps = Math.max(0, this.ceilingSteps - 1);
+        this._addScore(150);
+        this._spawnFloatText(x, y - 10, this._t("calloutTimeAuto"), "#06b6d4", 19, true);
       }
     }
 
@@ -1558,7 +2061,7 @@
         for (let c = 0; c < row.length; c++) {
           const cell = row[c];
           if (!cell) continue;
-          const pos = this.cellToXY(r, c);
+          const pos = this.cellToPhysicsXY(r, c);
           const dx = pos.x - originX;
           const dy = pos.y - originY;
           const dist = Math.hypot(dx, dy);
@@ -1571,7 +2074,7 @@
       }
     }
 
-    _resolveLanding(targetCell, color, special, endX, endY, fireballHits) {
+    _resolveLanding(targetCell, color, special, endX, endY, fireballHits, hadBounce) {
       const feverMult = this.feverShots > 0 ? 2 : 1;
       if (this.feverShots > 0) {
         this.feverShots--;
@@ -1593,7 +2096,17 @@
         return;
       }
 
-      const { r, c } = targetCell;
+      let r = targetCell.r;
+      let c = targetCell.c;
+      if (r < 0 || r >= MAX_ROWS || c < 0 || c >= this.colsInRow(r) || this._getCell(r, c)) {
+        const fallback = this._findBestSnapCell(endX, endY);
+        if (!fallback) {
+          this._advanceShooterQueue(true);
+          return;
+        }
+        r = fallback.r;
+        c = fallback.c;
+      }
       const centerPos = this.cellToXY(r, c);
       this._applyShockwave(centerPos.x, centerPos.y, 7);
 
@@ -1611,6 +2124,7 @@
             if ((pos.x - centerPos.x) ** 2 + (pos.y - centerPos.y) ** 2 <= blastRadSq) {
               row[gc] = null;
               destroyed++;
+              this._onCellRemoved(cell, pos);
               this._spawnPopBurst(pos.x, pos.y, cell.color);
             }
           }
@@ -1638,6 +2152,7 @@
             const pos = this.cellToXY(r, gc);
             row[gc] = null;
             zapped++;
+            this._onCellRemoved(cell, pos);
             this._spawnPopBurst(pos.x, pos.y, cell.color);
           }
         }
@@ -1666,6 +2181,10 @@
           const n = neighbors[i];
           const nCell = this._getCell(n.r, n.c);
           if (!nCell || nCell.obstacle === "stone") continue;
+          if (nCell.specialTile === "pearl") {
+            toPop.set(n.r + "," + n.c, n);
+            continue;
+          }
           const group = this._findColorCluster(n.r, n.c, nCell.color);
           if (group.length >= 2) {
             group.forEach((g) => toPop.set(g.r + "," + g.c, g));
@@ -1684,6 +2203,7 @@
           if (cell.bonus === 2) starMult = 2;
           const pos = this.cellToXY(item.r, item.c);
           this.grid[item.r][item.c] = null;
+          this._onCellRemoved(cell, pos);
           this._spawnPopBurst(pos.x, pos.y, cell.color);
         });
 
@@ -1703,17 +2223,36 @@
       this._setCell(r, c, { color, obstacle: null, bonus: 1, popAnim: 1.0, ox: 0, oy: 0 });
       const cluster = this._findColorCluster(r, c, color);
 
-      if (cluster.length >= 3) {
+      // Expand any popped on-board Rainbow Wildcard tile to also burst its immediate non-stone neighbors!
+      const adjacentRainbowPop = [];
+      let touchesOnBoardRainbow = false;
+      for (let i = 0; i < cluster.length; i++) {
+        const cc = this._getCell(cluster[i].r, cluster[i].c);
+        if (cc && cc.specialTile === "rainbow") {
+          touchesOnBoardRainbow = true;
+          this.getNeighbors(cluster[i].r, cluster[i].c).forEach((rn) => adjacentRainbowPop.push(rn));
+        }
+      }
+
+      if (cluster.length >= 3 || (touchesOnBoardRainbow && cluster.length >= 2)) {
         this.comboCount += 1;
         this.comboStreak += 1;
         this.powerCharge = Math.min(this.powerChargeMax, this.powerCharge + 1);
+
+        const clusterMap = new Map();
+        cluster.forEach((it) => clusterMap.set(it.r + "," + it.c, it));
+        adjacentRainbowPop.forEach((rn) => {
+          const rc = this._getCell(rn.r, rn.c);
+          if (rc && rc.obstacle !== "stone") clusterMap.set(rn.r + "," + rn.c, rn);
+        });
+        const finalCluster = Array.from(clusterMap.values());
 
         let starMult = 1;
         let crackedIce = 0;
 
         // Pop matching cluster (Ice bubbles in cluster crack instead of instant pop!)
-        for (let i = 0; i < cluster.length; i++) {
-          const item = cluster[i];
+        for (let i = 0; i < finalCluster.length; i++) {
+          const item = finalCluster[i];
           const cell = this._getCell(item.r, item.c);
           if (!cell) continue;
           const pos = this.cellToXY(item.r, item.c);
@@ -1726,22 +2265,28 @@
           } else {
             if (cell.bonus === 2) starMult = 2;
             this.grid[item.r][item.c] = null;
+            this._onCellRemoved(cell, pos);
             this._spawnPopBurst(pos.x, pos.y, cell.color);
           }
         }
 
-        // Also crack any Ice bubbles directly adjacent to the popped cluster
-        for (let i = 0; i < cluster.length; i++) {
-          const neighbors = this.getNeighbors(cluster[i].r, cluster[i].c);
+        // Crack adjacent Ice bubbles and free adjacent Golden Pearls!
+        for (let i = 0; i < finalCluster.length; i++) {
+          const neighbors = this.getNeighbors(finalCluster[i].r, finalCluster[i].c);
           for (let j = 0; j < neighbors.length; j++) {
             const n = neighbors[j];
             const nCell = this._getCell(n.r, n.c);
-            if (nCell && nCell.obstacle === "ice") {
+            if (!nCell) continue;
+            if (nCell.obstacle === "ice") {
               nCell.obstacle = null;
               nCell.popAnim = 1.0;
               crackedIce++;
               const pos = this.cellToXY(n.r, n.c);
               this._spawnIceShards(pos.x, pos.y);
+            } else if (nCell.specialTile === "pearl") {
+              const pos = this.cellToXY(n.r, n.c);
+              this.grid[n.r][n.c] = null;
+              this._onCellRemoved(nCell, pos);
             }
           }
         }
@@ -1753,15 +2298,20 @@
         }
 
         const comboMult = 1 + (this.comboCount - 1) * 0.25;
-        const popPoints = Math.round(cluster.length * 20 * comboMult * starMult * feverMult);
+        const bankMult = hadBounce ? 2 : 1;
+        const popPoints = Math.round(finalCluster.length * 20 * comboMult * starMult * feverMult * bankMult);
         this._addScore(popPoints);
 
-        // Reward fast combos / Endless clears with small bonus seconds
-        if (this.gameMode === "endless") {
-          const extraSec = this.comboCount >= 2 ? 4 : 2;
-          this.roundTimeLeft = Math.min(this.roundTimeMax, this.roundTimeLeft + extraSec);
-        } else if (this.comboCount >= 2 || dropped.length >= 4) {
-          this.roundTimeLeft = Math.min(this.roundTimeMax, this.roundTimeLeft + 2);
+        // Reward fast combos / Endless clears when a custom timer is active
+        if (this.customTimerSec > 0) {
+          if (this.gameMode === "endless") {
+            const extraSec = this.comboCount >= 2 ? 6 : 4;
+            this.roundTimeLeft = Math.min(this.roundTimeMax + 15, this.roundTimeLeft + extraSec);
+          } else if (this.comboCount >= 2 || dropped.length >= 4) {
+            this.roundTimeLeft = Math.min(this.roundTimeMax + 15, this.roundTimeLeft + 3);
+          } else {
+            this.roundTimeLeft = Math.min(this.roundTimeMax + 15, this.roundTimeLeft + 1.5);
+          }
         }
 
         this._spawnFloatText(
@@ -1782,17 +2332,20 @@
           this._triggerShake(0.24, 6);
           this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.38, "FEVER x2!", "#f59e0b", 32, true);
           global.BubbleBridge.onCombo();
+        } else if (hadBounce) {
+          this.sound.bankShot();
+          this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.40, this._t("calloutBankShot"), "#f59e0b", 26, true);
         } else if (dropped.length >= 5) {
-          this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.42, "BIG DROP!", "#f59e0b", 28, true);
+          this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.42, this._t("calloutBigDrop"), "#f59e0b", 28, true);
           this._triggerShake(0.22, 5.5);
         } else if (this.comboCount >= 2) {
           this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.42, "COMBO x" + this.comboCount + "!", "#3b6ef6", 27, true);
           this._triggerShake(0.18, 4);
-        } else if (cluster.length >= 5) {
-          this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.44, "NICE!", "#10b981", 26, true);
+        } else if (finalCluster.length >= 5) {
+          this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.44, this._t("calloutNice"), "#10b981", 26, true);
         }
 
-        this.sound.pop(cluster.length, this.comboCount);
+        this.sound.pop(finalCluster.length, this.comboCount);
         global.BubbleBridge.onBubblePop();
         if (dropped.length > 0) this.sound.drop(dropped.length);
         if (this.comboCount >= 2 || dropped.length >= 4) {
@@ -1826,6 +2379,10 @@
       }
       this.sound.rowDrop();
       this._triggerShake(0.16, 3.5);
+      if (this.isAiming && !this.aimCancelled) {
+        this.trajectory = this._traceShot(this.metrics.launcherX, this.metrics.launcherY, this.aimAngle, this.activeSpecial === "fireball");
+        this._aimDirty = false;
+      }
       this._checkDangerAndGameOver();
     }
 
@@ -1836,7 +2393,7 @@
         for (let c = 0; c < row.length; c++) {
           const cell = row[c];
           if (cell && cell.obstacle === "stone") {
-            const pos = this.cellToXY(r, c);
+            const pos = this.cellToPhysicsXY(r, c);
             this.fallingBubbles.push({
               color: cell.color,
               obstacle: "stone",
@@ -1854,7 +2411,39 @@
       }
     }
 
+    _dropAllRemainingBubbles() {
+      for (let r = 0; r < this.grid.length; r++) {
+        const row = this.grid[r];
+        if (!row) continue;
+        for (let c = 0; c < row.length; c++) {
+          const cell = row[c];
+          if (!cell) continue;
+          const pos = this.cellToPhysicsXY(r, c);
+          this.fallingBubbles.push({
+            color: cell.color,
+            obstacle: cell.obstacle,
+            bonus: cell.bonus,
+            specialTile: cell.specialTile,
+            x: pos.x,
+            y: pos.y,
+            vx: (Math.random() - 0.5) * 160,
+            vy: -100 - Math.random() * 90,
+            scale: 1,
+            alpha: 1
+          });
+          row[c] = null;
+        }
+      }
+    }
+
     _postShotCheck(_didClear, consumedNormalBubble) {
+      // If Pearl collection goal is complete, drop remaining board into multiplier buckets & win!
+      if (this.roundGoalType === "pearls" && this.pearlsFreed >= this.pearlsTotal && this.mode === "playing") {
+        this._dropAllRemainingBubbles();
+        this._handleStageClear();
+        return;
+      }
+
       // Prevent soft-lock if only stone bubbles remain on the board
       if (this._countBoardBubbles() > 0 && this._getActiveColorsOnBoard().length === 0) {
         this._dropAllRemainingStones();
@@ -1877,6 +2466,27 @@
 
       this._advanceShooterQueue(consumedNormalBubble);
       this._checkDangerAndGameOver();
+
+      if (this.mode === "playing" && !this.shot && this.queuedShot) {
+        const queued = this.queuedShot;
+        this.queuedShot = null;
+        if (performance.now() - queued.time <= 650) {
+          const nextTraj = this._traceShot(
+            this.metrics.launcherX,
+            this.metrics.launcherY,
+            queued.angle,
+            this.activeSpecial === "fireball"
+          );
+          if (nextTraj && (nextTraj.targetCell || this.activeSpecial === "fireball")) {
+            this.aimAngle = queued.angle;
+            this._fireShot(nextTraj);
+          }
+        }
+      }
+
+      if (this.isAiming && !this.aimCancelled) {
+        this._aimDirty = true;
+      }
     }
 
     _findColorCluster(startR, startC, color) {
@@ -1895,7 +2505,7 @@
           const key = n.r + "," + n.c;
           if (visited.has(key)) continue;
           const cell = this._getCell(n.r, n.c);
-          if (cell && cell.obstacle !== "stone" && cell.color === color) {
+          if (cell && cell.obstacle !== "stone" && cell.specialTile !== "pearl" && (cell.color === color || cell.specialTile === "rainbow")) {
             visited.add(key);
             queue.push(n);
           }
@@ -1943,11 +2553,12 @@
         for (let c = 0; c < row.length; c++) {
           const cell = row[c];
           if (cell && !anchored.has(r + "," + c)) {
-            const pos = this.cellToXY(r, c);
+            const pos = this.cellToPhysicsXY(r, c);
             this.fallingBubbles.push({
               color: cell.color,
               obstacle: cell.obstacle,
               bonus: cell.bonus,
+              specialTile: cell.specialTile,
               x: pos.x,
               y: pos.y,
               vx: (Math.random() - 0.5) * 150,
@@ -1955,6 +2566,7 @@
               scale: 1,
               alpha: 1
             });
+            this._onCellRemoved(cell, pos);
             dropped.push({ r, c, color: cell.color });
             row[c] = null;
           }
@@ -2000,11 +2612,38 @@
 
     _handleStageClear() {
       this.mode = "stage_clear";
-      const timeBonus = Math.max(0, Math.ceil(this.roundTimeLeft)) * 15;
+      this.isAiming = false;
+      this.aimCancelled = false;
+      this.activePointerId = null;
+      this.queuedShot = null;
+      this._aimDirty = false;
+      this._lastAimPoint = null;
+      this._canvasRect = null;
+      this.trajectory = null;
+      const timeBonus = this.customTimerSec > 0
+        ? Math.max(0, Math.ceil(this.roundTimeLeft)) * 15
+        : Math.max(0, Math.round((90 - Math.min(90, this.roundElapsedSec)) * 5));
       const bonus = 500 * this.round + timeBonus;
       this.lastStageBonus = bonus;
       this.doubleBonusClaimed = false;
       this._addScore(bonus);
+
+      // Award 1-3 Stars & update 3-Round Gift Chest counter
+      const earnedStars = Math.max(1, this._getRoundStars());
+      this.totalStars += earnedStars;
+      this._saveInt(STORAGE_KEYS.totalStars, this.totalStars);
+      if (this.elClearStars) {
+        this.elClearStars.textContent = "★".repeat(earnedStars) + "☆".repeat(3 - earnedStars);
+      }
+
+      this.roundsSinceGift += 1;
+      this._saveInt(STORAGE_KEYS.roundsSinceGift, this.roundsSinceGift);
+      if (this.btnOpenGift) {
+        const showGift = this.roundsSinceGift >= 3;
+        this.btnOpenGift.classList.toggle("hidden", !showGift);
+        this.btnOpenGift.disabled = false;
+        this.btnOpenGift.textContent = this._t("giftBoxBtn");
+      }
 
       this.sound.stageClear();
       const praiseText = global.BubbleI18n
@@ -2074,6 +2713,12 @@
     _handleGameOver(reasonText) {
       this.mode = "game_over";
       this.isAiming = false;
+      this.aimCancelled = false;
+      this.activePointerId = null;
+      this.queuedShot = null;
+      this._aimDirty = false;
+      this._lastAimPoint = null;
+      this._canvasRect = null;
       this.trajectory = null;
       this.sound.gameOver();
       this._triggerShake(0.28, 7);
@@ -2082,16 +2727,16 @@
       const bestVal = this.gameMode === "endless" ? this.endlessBest : this.bestScore;
       this.elOverScore.textContent = this.score.toLocaleString();
       this.elOverBest.textContent = bestVal.toLocaleString();
-      this.elOverThirdLabel.textContent = this.gameMode === "endless" ? "Wave" : "Round";
+      this.elOverThirdLabel.textContent = this.gameMode === "endless" ? this._t("wave") : this._t("round");
       this.elOverRound.textContent = String(this.round);
       this.elOverNewBest.classList.toggle("hidden", !this.beatBestThisRun);
       if (this.elOverReason) {
-        this.elOverReason.textContent = reasonText || "The bubbles reached the danger line!";
+        this.elOverReason.textContent = reasonText || this._t("reasonDanger");
       }
       if (this.btnReviveAd) {
         this.btnReviveAd.classList.toggle("hidden", this.reviveUsedThisRun);
         this.btnReviveAd.disabled = false;
-        this.btnReviveAd.textContent = "▶ WATCH AD — CONTINUE (+20s & CLEAR 3 ROWS)";
+        this.btnReviveAd.textContent = this._t("watchAdContinue");
       }
 
       this._gameOverTimer = setTimeout(() => {
@@ -2120,6 +2765,7 @@
       if (this.mode === "stage_clear") {
         this.elClearScore.textContent = this.score.toLocaleString();
       }
+      this._syncGoalAndStarsHUD();
       this._updateHUD();
       if (this.elScore) {
         this.elScore.classList.add("is-pop");
@@ -2148,6 +2794,158 @@
         this.elStartSecondLabel.textContent = this._t("topRound");
         this.elStartBestRound.textContent = String(this.bestRound);
       }
+      if (this.elStartTotalStars) {
+        this.elStartTotalStars.textContent = `${this.totalStars} ★`;
+      }
+      this._syncDailyStreakUI();
+    }
+
+    _todayDateKey(offsetDays) {
+      const d = new Date(Date.now() + (offsetDays || 0) * 86400000);
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+
+    _syncDailyStreakUI() {
+      if (!this.btnClaimDaily || !this.elDailyStreakLabel) return;
+      const today = this._todayDateKey(0);
+      const claimedToday = this.lastClaimDate === today;
+      const yesterday = this._todayDateKey(-1);
+      const displayDay = claimedToday
+        ? Math.max(1, this.streakDays)
+        : (this.lastClaimDate === yesterday ? (this.streakDays % 7) + 1 : 1);
+      this.elDailyStreakLabel.textContent = this._t("dailyStreakLabel", { d: displayDay });
+      this.btnClaimDaily.disabled = claimedToday;
+      this.btnClaimDaily.textContent = claimedToday
+        ? this._t("dailyClaimed", { d: displayDay })
+        : this._t("dailyClaimBtn", { d: displayDay });
+    }
+
+    _claimDailyBonus() {
+      const today = this._todayDateKey(0);
+      if (this.lastClaimDate === today) return;
+      const yesterday = this._todayDateKey(-1);
+      const nextDay = this.lastClaimDate === yesterday ? (this.streakDays % 7) + 1 : 1;
+      this.streakDays = nextDay;
+      this.lastClaimDate = today;
+      this._saveInt(STORAGE_KEYS.streakDays, this.streakDays);
+      this._saveString(STORAGE_KEYS.lastClaimDate, today);
+
+      const swapsBoost = 2 + Math.min(3, Math.floor(nextDay / 2));
+      const powerBoost = nextDay >= 3 ? POWER_CYCLE[nextDay % POWER_CYCLE.length] : null;
+      this.pendingStartBoost = { swaps: swapsBoost, power: powerBoost, bonus: nextDay * 50 };
+      this.sound.giftOpen();
+      this._syncDailyStreakUI();
+    }
+
+    _claimStageGiftBox() {
+      this.giftClaimedThisStage = true;
+      this.roundsSinceGift = 0;
+      this._saveInt(STORAGE_KEYS.roundsSinceGift, 0);
+      const roll = this.round % 3;
+      let msg;
+      if (roll === 0) {
+        this.pendingStartBoost = { swaps: 3, power: "bomb", bonus: 0 };
+        msg = this._t("giftClaimedSwaps");
+      } else if (roll === 1) {
+        this.pendingStartBoost = { swaps: 2, power: "rainbow", bonus: 0 };
+        msg = this._t("giftClaimedRainbow");
+      } else {
+        this._addScore(400);
+        msg = this._t("giftClaimedScore");
+      }
+      if (this.btnOpenGift) {
+        this.btnOpenGift.disabled = true;
+        this.btnOpenGift.textContent = msg;
+      }
+      this.sound.giftOpen();
+      this._spawnConfettiBurst();
+    }
+
+    _getRoundStars() {
+      const gained = Math.max(0, this.score - this.roundStartScore);
+      if (gained >= this.starThresholds[2]) return 3;
+      if (gained >= this.starThresholds[1]) return 2;
+      if (gained >= this.starThresholds[0]) return 1;
+      return 0;
+    }
+
+    _syncGoalAndStarsHUD() {
+      if (this.elGoalPill) {
+        if (this.roundGoalType === "pearls") {
+          this.elGoalPill.classList.remove("hidden");
+          this.elGoalPill.textContent = `🦪 ${Math.min(this.pearlsFreed, this.pearlsTotal)}/${this.pearlsTotal}`;
+        } else {
+          this.elGoalPill.classList.add("hidden");
+        }
+      }
+      if (this.elHudStars) {
+        const st = this._getRoundStars();
+        this.elHudStars.textContent = "★".repeat(st) + "☆".repeat(3 - st);
+        this.elHudStars.classList.toggle("has-stars", st > 0);
+      }
+    }
+
+    _syncTimerPickerUI() {
+      this._syncTimerSubText();
+      if (this.btnTimerAuto) {
+        this.btnTimerAuto.classList.toggle("is-active", this.customTimerSec === 0);
+      }
+      this.timerPresetBtns.forEach((b) => {
+        const sec = parseInt(b.getAttribute("data-sec"), 10);
+        b.classList.toggle("is-active", this.customTimerSec > 0 && sec === this.customTimerSec);
+      });
+      if (this.inputCustomSec) {
+        const cur = this.customTimerSec > 0 ? this.customTimerSec : this._getDifficulty().roundTimeSec;
+        this.inputCustomSec.value = String(cur);
+      }
+    }
+
+    _stepCustomSec(delta) {
+      if (!this.inputCustomSec) return;
+      const parsed = parseInt(this.inputCustomSec.value, 10);
+      const fallback = this.customTimerSec > 0 ? this.customTimerSec : this._getDifficulty().roundTimeSec;
+      const base = Number.isFinite(parsed) ? parsed : fallback;
+      const next = Math.max(10, Math.min(600, base + delta));
+      this.inputCustomSec.value = String(next);
+      this.sound.aimTick(false);
+    }
+
+    _applyCustomTimer(sec) {
+      const clean = sec > 0 ? Math.max(10, Math.min(600, Math.round(sec))) : 0;
+      this.customTimerSec = clean;
+      this._saveInt(STORAGE_KEYS.customTimerSec, clean);
+      const diff = this._getDifficulty();
+      this.roundTimeMax = clean > 0 ? clean : diff.roundTimeSec;
+      this.roundTimeLeft = this.roundTimeMax;
+      this.roundElapsedSec = 0;
+      this._syncTimerPickerUI();
+      this._updateTimerHUD(true);
+      if (this.overlayTimer) this.overlayTimer.classList.add("hidden");
+    }
+
+    _updateTimerHUD(force) {
+      if (!this.elTimerPill) return;
+      const isCustom = this.customTimerSec > 0;
+      const secs = Math.max(0, Math.ceil(this.roundTimeLeft));
+      const mins = Math.floor(secs / 60);
+      const rem = secs % 60;
+      const secStr = rem < 10 ? "0" + rem : String(rem);
+      const txt = `⏱ ${mins}:${secStr}`;
+      const urgent = isCustom && this.mode === "playing" && this.roundTimeLeft <= 10.0;
+
+      if (force || txt !== this._lastTimerHudStr) {
+        this._lastTimerHudStr = txt;
+        this.elTimerPill.textContent = txt;
+      }
+      if (force || isCustom !== this._lastTimerHudCustom) {
+        this._lastTimerHudCustom = isCustom;
+        this.elTimerPill.classList.toggle("is-custom", isCustom);
+        if (this.btnChooseTime) this.btnChooseTime.classList.toggle("is-custom-active", isCustom);
+      }
+      if (force || urgent !== this._lastTimerHudUrgent) {
+        this._lastTimerHudUrgent = urgent;
+        this.elTimerPill.classList.toggle("is-urgent", urgent);
+      }
     }
 
     _hideAllOverlays() {
@@ -2158,11 +2956,21 @@
       this.overlayStageClear.classList.add("hidden");
       this.overlayReward.classList.add("hidden");
       this.overlayGameOver.classList.add("hidden");
+      if (this.overlayPause) this.overlayPause.classList.add("hidden");
+      if (this.overlayTimer) this.overlayTimer.classList.add("hidden");
+      if (this.overlaySettings) this.overlaySettings.classList.add("hidden");
     }
 
     /* ========================================================================
        Visual Effects
        ======================================================================== */
+
+    _pushParticle(p) {
+      if (this.particles.length >= 160) {
+        this.particles.splice(0, this.particles.length - 159);
+      }
+      this.particles.push(p);
+    }
 
     _spawnPopBurst(x, y, colorId) {
       const pal = this.palette[colorId] || this.palette[0];
@@ -2174,7 +2982,7 @@
         const ang = (Math.PI * 2 * i) / 9 + (Math.random() - 0.5) * 0.45;
         const spd = 80 + Math.random() * 145;
         const isStar = i % 3 === 0;
-        this.particles.push({
+        this._pushParticle({
           x, y,
           vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 22,
           size: isStar ? (5.2 + Math.random() * 3.4) : (3.2 + Math.random() * 3.2),
@@ -2191,7 +2999,7 @@
       for (let i = 0; i < 8; i++) {
         const ang = Math.random() * Math.PI * 2;
         const spd = 80 + Math.random() * 120;
-        this.particles.push({
+        this._pushParticle({
           x, y,
           vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 30,
           size: 2.8 + Math.random() * 2.5,
@@ -2211,7 +3019,7 @@
         const ang = (Math.PI * 2 * i) / total + (Math.random() - 0.5) * 0.25;
         const spd = 110 + Math.random() * 280;
         const isStar = i % 3 === 0;
-        this.particles.push({
+        this._pushParticle({
           x: cx + (Math.random() - 0.5) * 20,
           y: cy + (Math.random() - 0.5) * 16,
           vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 75,
@@ -2254,6 +3062,16 @@
         this.visualCeilingY = targetCeilingY;
       }
 
+      if (this.isAiming && !this.aimCancelled && this._aimDirty) {
+        this.trajectory = this._traceShot(
+          this.metrics.launcherX,
+          this.metrics.launcherY,
+          this.aimAngle,
+          this.activeSpecial === "fireball"
+        );
+        this._aimDirty = false;
+      }
+
       // Decay grid bubble snap bounce & shockwave ripple offsets
       const rippleDecay = Math.pow(0.0012, dt);
       for (let r = 0; r < this.grid.length; r++) {
@@ -2278,22 +3096,34 @@
       if (this.swapAnim > 0) this.swapAnim = Math.max(0, this.swapAnim - dt * 5.5);
       if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
 
-      // Round Countdown Timer (70s Easy / 60s Medium / 50s Hard) + Synced Ceiling Drop
+      // Smart Timer: Auto mode (customTimerSec === 0) NEVER ends the game; Custom timer counts down & ends at 0!
       const themeModalOpen = this.overlayThemes && !this.overlayThemes.classList.contains("hidden");
       const langModalOpen = this.overlayLang && !this.overlayLang.classList.contains("hidden");
       const rewardModalOpen = this.overlayReward && !this.overlayReward.classList.contains("hidden");
-      if (this.mode === "playing" && !themeModalOpen && !langModalOpen && !rewardModalOpen && !this.isWatchingRewardAd) {
+      const pauseModalOpen = this.overlayPause && !this.overlayPause.classList.contains("hidden");
+      const timerModalOpen = this.overlayTimer && !this.overlayTimer.classList.contains("hidden");
+      const settingsModalOpen = this.overlaySettings && !this.overlaySettings.classList.contains("hidden");
+      const isActivePlay = this.mode === "playing" && !this.isPaused && !pauseModalOpen && !timerModalOpen && !settingsModalOpen && !themeModalOpen && !langModalOpen && !rewardModalOpen && !this.isWatchingRewardAd;
+
+      if (isActivePlay) {
+        this.roundElapsedSec += dt;
         const prevSec = Math.ceil(this.roundTimeLeft);
         this.roundTimeLeft = Math.max(0, this.roundTimeLeft - dt);
         const curSec = Math.ceil(this.roundTimeLeft);
-        if (curSec !== prevSec && curSec >= 1 && curSec <= 5) {
-          this.sound.timerTick(curSec === 1);
-        }
 
-        if (this.roundTimeLeft <= 0) {
-          this._handleGameOver("Time's up! Clear the board before the timer runs out.");
-          return;
+        if (this.customTimerSec > 0) {
+          if (curSec !== prevSec && curSec >= 1 && curSec <= 5) {
+            this.sound.timerTick(curSec === 1);
+          }
+          if (this.roundTimeLeft <= 0) {
+            this._updateTimerHUD(true);
+            this._handleGameOver(this._t("reasonTime"));
+            return;
+          }
+        } else if (this.roundTimeLeft <= 0) {
+          this.roundTimeLeft = this.roundTimeMax > 0 ? this.roundTimeMax : 60;
         }
+        this._updateTimerHUD(false);
 
         if (!this.shot && this.dropIntervalSec > 0) {
           this.dropTimer -= dt;
@@ -2333,7 +3163,7 @@
         }
       }
 
-      if (this.shot) this._updateShot(dt);
+      if (this.shot && !this.isPaused && !timerModalOpen && !pauseModalOpen && !settingsModalOpen) this._updateShot(dt);
 
       // Falling bubbles -> land in x2 / x3 / x5 multiplier buckets!
       const { playLeft, playRight, radius, bucketY } = this.metrics;

@@ -125,7 +125,8 @@
     constructor(canvas) {
       this.canvas = canvas;
       this.ctx = canvas.getContext("2d", { alpha: false });
-      this.dpr = Math.min(global.devicePixelRatio || 1, 2.5);
+      this.dpr = Math.min(global.devicePixelRatio || 1, 2);
+      this.bubbleSkin = "crystal";
       this.sprites = [];
       this.specialSprites = {};
       this.cachedRadius = 0;
@@ -133,6 +134,8 @@
       this.spritePad = 8;
 
       this.hexPatternCache = {};
+      this._backdropCache = null;
+      this._backdropKey = "";
       this.bokehOrbs = this._createBokehOrbs();
 
       // Preload all 4 offline photorealistic theme backgrounds (relative paths, zero CDN)
@@ -142,7 +145,10 @@
         if (!t.photo) return;
         const img = new Image();
         const entry = { img, ready: false };
-        img.onload = () => { entry.ready = true; };
+        img.onload = () => {
+          entry.ready = true;
+          this._backdropKey = "";
+        };
         img.src = t.photo;
         this.bgImages[id] = entry;
       });
@@ -172,11 +178,21 @@
       return THEMES;
     }
 
+    setBubbleSkin(skinId) {
+      const next = (skinId === "fruits" || skinId === "flowers") ? skinId : "crystal";
+      if (this.bubbleSkin === next) return;
+      this.bubbleSkin = next;
+      if (this.cachedRadius > 0) {
+        this._buildSprites(this.cachedRadius);
+      }
+    }
+
     resize(cssWidth, cssHeight, bubbleRadius) {
-      this.dpr = Math.min(global.devicePixelRatio || 1, 2.5);
+      this.dpr = Math.min(global.devicePixelRatio || 1, 2);
       this.canvas.width = Math.max(1, Math.round(cssWidth * this.dpr));
       this.canvas.height = Math.max(1, Math.round(cssHeight * this.dpr));
       this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      this._backdropKey = "";
 
       if (Math.abs(bubbleRadius - this.cachedRadius) > 0.25 || this.dpr !== this.cachedDpr) {
         this._buildSprites(bubbleRadius);
@@ -283,6 +299,217 @@
       c.stroke();
     }
 
+    _drawColorFacet(c, cx, cy, r, colorIndex) {
+      c.save();
+      c.strokeStyle = "rgba(255, 255, 255, 0.24)";
+      c.lineWidth = Math.max(1.1, r * 0.075);
+      c.lineCap = "round";
+      c.lineJoin = "round";
+      const s = r * 0.34;
+      c.beginPath();
+      if (colorIndex === 0) {
+        c.moveTo(cx, cy - s); c.lineTo(cx + s, cy); c.lineTo(cx, cy + s); c.lineTo(cx - s, cy); c.closePath();
+      } else if (colorIndex === 1) {
+        c.moveTo(cx, cy - s); c.lineTo(cx + s * 0.9, cy + s * 0.75); c.lineTo(cx - s * 0.9, cy + s * 0.75); c.closePath();
+      } else if (colorIndex === 2) {
+        c.arc(cx, cy, s * 0.72, 0, Math.PI * 2);
+      } else if (colorIndex === 3) {
+        for (let i = 0; i < 6; i++) {
+          const ang = (i * Math.PI) / 3 - Math.PI / 6;
+          const px = cx + Math.cos(ang) * s * 0.88;
+          const py = cy + Math.sin(ang) * s * 0.88;
+          if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+        }
+        c.closePath();
+      } else if (colorIndex === 4) {
+        c.rect(cx - s * 0.65, cy - s * 0.65, s * 1.3, s * 1.3);
+      } else {
+        for (let i = 0; i < 8; i++) {
+          const rad = i % 2 === 0 ? s : s * 0.42;
+          const ang = (i * Math.PI) / 4;
+          const px = cx + Math.cos(ang) * rad;
+          const py = cy + Math.sin(ang) * rad;
+          if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+        }
+        c.closePath();
+      }
+      c.stroke();
+      c.restore();
+    }
+
+    _drawFruitArt(c, cx, cy, r, colorIndex) {
+      c.save();
+      if (colorIndex === 0) {
+        // Red -> Juicy Strawberry
+        const sy = cy + r * 0.06;
+        c.fillStyle = "rgba(255, 255, 255, 0.28)";
+        c.strokeStyle = "rgba(255, 255, 255, 0.78)";
+        c.lineWidth = Math.max(1.1, r * 0.075);
+        c.beginPath();
+        c.moveTo(cx, sy + r * 0.48);
+        c.quadraticCurveTo(cx - r * 0.44, sy + r * 0.14, cx - r * 0.34, sy - r * 0.22);
+        c.quadraticCurveTo(cx, sy - r * 0.36, cx + r * 0.34, sy - r * 0.22);
+        c.quadraticCurveTo(cx + r * 0.44, sy + r * 0.14, cx, sy + r * 0.48);
+        c.closePath();
+        c.fill();
+        c.stroke();
+        // Green leaf crown
+        c.fillStyle = "#4ade80";
+        c.beginPath();
+        c.moveTo(cx - r * 0.26, sy - r * 0.24);
+        c.lineTo(cx - r * 0.08, sy - r * 0.44);
+        c.lineTo(cx, sy - r * 0.28);
+        c.lineTo(cx + r * 0.08, sy - r * 0.44);
+        c.lineTo(cx + r * 0.26, sy - r * 0.24);
+        c.closePath();
+        c.fill();
+        // Tiny golden seeds
+        c.fillStyle = "#fef08a";
+        [[-0.14, -0.06], [0.14, -0.06], [0, 0.06], [-0.1, 0.20], [0.1, 0.20]].forEach(([dx, dy]) => {
+          c.beginPath();
+          c.arc(cx + dx * r, sy + dy * r, Math.max(0.9, r * 0.055), 0, Math.PI * 2);
+          c.fill();
+        });
+      } else if (colorIndex === 1) {
+        // Yellow -> Lemon Citrus Slice
+        c.strokeStyle = "rgba(255, 255, 255, 0.85)";
+        c.lineWidth = Math.max(1.2, r * 0.08);
+        c.beginPath();
+        c.arc(cx, cy, r * 0.46, 0, Math.PI * 2);
+        c.stroke();
+        c.fillStyle = "rgba(255, 255, 255, 0.26)";
+        c.fill();
+        c.lineWidth = Math.max(0.9, r * 0.055);
+        for (let k = 0; k < 6; k++) {
+          const ang = (k * Math.PI) / 3;
+          c.beginPath();
+          c.moveTo(cx, cy);
+          c.lineTo(cx + Math.cos(ang) * r * 0.42, cy + Math.sin(ang) * r * 0.42);
+          c.stroke();
+        }
+        c.fillStyle = "#fffbeb";
+        c.beginPath();
+        c.arc(cx, cy, r * 0.09, 0, Math.PI * 2);
+        c.fill();
+      } else if (colorIndex === 2) {
+        // Green -> Kiwi Slice
+        c.fillStyle = "rgba(236, 253, 245, 0.68)";
+        c.beginPath();
+        c.arc(cx, cy, r * 0.22, 0, Math.PI * 2);
+        c.fill();
+        c.strokeStyle = "rgba(255, 255, 255, 0.48)";
+        c.lineWidth = Math.max(1.0, r * 0.065);
+        c.beginPath();
+        c.arc(cx, cy, r * 0.46, 0, Math.PI * 2);
+        c.stroke();
+        c.fillStyle = "#14532d";
+        for (let k = 0; k < 8; k++) {
+          const ang = (k * Math.PI) / 4;
+          c.beginPath();
+          c.arc(cx + Math.cos(ang) * r * 0.31, cy + Math.sin(ang) * r * 0.31, Math.max(0.9, r * 0.055), 0, Math.PI * 2);
+          c.fill();
+        }
+      } else if (colorIndex === 3) {
+        // Blue -> Blueberry
+        c.fillStyle = "rgba(219, 234, 254, 0.32)";
+        c.strokeStyle = "rgba(255, 255, 255, 0.80)";
+        c.lineWidth = Math.max(1.2, r * 0.075);
+        c.beginPath();
+        c.arc(cx, cy + r * 0.05, r * 0.38, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+        // Top calyx blossom crown
+        c.fillStyle = "#dbeafe";
+        c.beginPath();
+        c.moveTo(cx - r * 0.16, cy - r * 0.28);
+        c.lineTo(cx - r * 0.07, cy - r * 0.44);
+        c.lineTo(cx, cy - r * 0.32);
+        c.lineTo(cx + r * 0.07, cy - r * 0.44);
+        c.lineTo(cx + r * 0.16, cy - r * 0.28);
+        c.closePath();
+        c.fill();
+      } else if (colorIndex === 4) {
+        // Purple -> Grape Bunch
+        const coords = [
+          [-0.20, -0.10], [0, -0.10], [0.20, -0.10],
+          [-0.10, 0.09], [0.10, 0.09],
+          [0, 0.28]
+        ];
+        c.fillStyle = "rgba(250, 245, 255, 0.72)";
+        c.strokeStyle = "rgba(107, 33, 168, 0.45)";
+        c.lineWidth = 0.9;
+        coords.forEach(([dx, dy]) => {
+          c.beginPath();
+          c.arc(cx + dx * r, cy + dy * r, r * 0.125, 0, Math.PI * 2);
+          c.fill();
+          c.stroke();
+        });
+        c.fillStyle = "#4ade80";
+        c.beginPath();
+        c.ellipse(cx + r * 0.10, cy - r * 0.31, r * 0.16, r * 0.08, -0.4, 0, Math.PI * 2);
+        c.fill();
+      } else {
+        // Cyan -> Mint & Water Dew
+        c.fillStyle = "rgba(236, 254, 255, 0.78)";
+        c.beginPath();
+        c.ellipse(cx - r * 0.14, cy + r * 0.04, r * 0.24, r * 0.13, -0.55, 0, Math.PI * 2);
+        c.ellipse(cx + r * 0.15, cy - r * 0.02, r * 0.22, r * 0.12, 0.55, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = "#ffffff";
+        c.beginPath();
+        c.arc(cx, cy - r * 0.26, r * 0.09, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.restore();
+    }
+
+    _drawFlowerArt(c, cx, cy, r, colorIndex) {
+      c.save();
+      const petals = colorIndex === 1 ? 8 : colorIndex === 2 ? 4 : colorIndex >= 4 ? 6 : 5;
+      const rotOffset = colorIndex === 2 ? Math.PI / 4 : -Math.PI / 2;
+      const dist = colorIndex === 1 ? r * 0.27 : r * 0.24;
+      const pLen = colorIndex === 1 ? r * 0.21 : colorIndex === 2 ? r * 0.22 : r * 0.23;
+      const pWid = colorIndex === 1 ? r * 0.11 : colorIndex === 2 ? r * 0.18 : r * 0.155;
+
+      c.fillStyle = "rgba(255, 255, 255, 0.78)";
+      c.strokeStyle = "rgba(255, 255, 255, 0.92)";
+      c.lineWidth = 0.85;
+      for (let i = 0; i < petals; i++) {
+        const ang = rotOffset + (i * Math.PI * 2) / petals;
+        const px = cx + Math.cos(ang) * dist;
+        const py = cy + Math.sin(ang) * dist;
+        c.beginPath();
+        c.ellipse(px, py, pLen, pWid, ang, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+      }
+
+      if (colorIndex === 2) {
+        // Stem + bright dew center on Clover
+        c.strokeStyle = "rgba(255, 255, 255, 0.88)";
+        c.lineWidth = Math.max(1.3, r * 0.085);
+        c.lineCap = "round";
+        c.beginPath();
+        c.moveTo(cx, cy + r * 0.08);
+        c.quadraticCurveTo(cx + r * 0.08, cy + r * 0.34, cx + r * 0.20, cy + r * 0.48);
+        c.stroke();
+        c.fillStyle = "#ecfdf5";
+        c.beginPath();
+        c.arc(cx, cy, r * 0.11, 0, Math.PI * 2);
+        c.fill();
+      } else {
+        c.fillStyle = colorIndex === 1 ? "#f59e0b" : "#fde047";
+        c.beginPath();
+        c.arc(cx, cy, r * 0.15, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = "#ffffff";
+        c.beginPath();
+        c.arc(cx - r * 0.04, cy - r * 0.04, r * 0.045, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.restore();
+    }
+
     _buildSprites(radius) {
       this.cachedRadius = radius;
       this.cachedDpr = this.dpr;
@@ -326,6 +553,13 @@
         c.fillRect(cx - r, cy - r, r * 2, r * 2);
         c.restore();
 
+        if (this.bubbleSkin === "fruits") {
+          this._drawFruitArt(c, cx, cy, r, i);
+        } else if (this.bubbleSkin === "flowers") {
+          this._drawFlowerArt(c, cx, cy, r, i);
+        } else {
+          this._drawColorFacet(c, cx, cy, r, i);
+        }
         this._drawGlossSpecular(c, cx, cy, r);
         this.sprites.push({ canvas: off, logicalSize });
       }
@@ -467,12 +701,38 @@
         this._drawGlossSpecular(c, cx, cy, r);
         this.specialSprites.fireball = { canvas: off, logicalSize };
       }
+
+      // 7. Golden Pearl orb (Mission Collectible)
+      {
+        const { off, c } = this._makeOffscreen(logicalSize);
+        this._drawDropShadow(c, cx, cy, r);
+        const pg = c.createRadialGradient(cx - r * 0.3, cy - r * 0.34, r * 0.06, cx, cy, r);
+        pg.addColorStop(0.0, "#ffffff");
+        pg.addColorStop(0.32, "#fef3c7");
+        pg.addColorStop(0.72, "#fbbf24");
+        pg.addColorStop(1.0, "#b45309");
+        c.beginPath();
+        c.arc(cx, cy, r, 0, Math.PI * 2);
+        c.fillStyle = pg;
+        c.fill();
+
+        c.beginPath();
+        c.arc(cx, cy, r * 0.56, 0, Math.PI * 2);
+        c.strokeStyle = "rgba(255, 255, 255, 0.72)";
+        c.lineWidth = 1.6;
+        c.stroke();
+
+        this._drawFourPointStar(c, cx, cy, r * 0.48, "#fff8dc", 0.92);
+        this._drawGlossSpecular(c, cx, cy, r);
+        this.specialSprites.pearl = { canvas: off, logicalSize };
+      }
     }
 
-    drawBubble(colorId, x, y, scale, alpha, special, obstacle, bonus) {
+    drawBubble(colorId, x, y, scale, alpha, special, obstacle, bonus, specialTile) {
       const ctx = this.ctx;
-      const sp = special
-        ? this.specialSprites[special]
+      const spriteKey = special || (specialTile === "pearl" ? "pearl" : specialTile === "rainbow" ? "rainbow" : null);
+      const sp = spriteKey
+        ? this.specialSprites[spriteKey]
         : obstacle === "stone"
           ? this.specialSprites.stone
           : this.sprites[colorId];
@@ -511,8 +771,35 @@
         ctx.stroke();
       }
 
+      // Time Bonus (+8s / Ceiling Up) tile badge
+      if (specialTile === "time" && !special) {
+        ctx.beginPath();
+        ctx.arc(x, y, r * 0.94, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(34, 211, 238, 0.96)";
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        ctx.font = `900 ${Math.max(8, Math.round(r * 0.54))}px system-ui, -apple-system, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.lineWidth = 2.8;
+        ctx.strokeStyle = "rgba(8, 47, 73, 0.88)";
+        ctx.strokeText("+8s", x, y + 0.5);
+        ctx.fillStyle = "#ecfeff";
+        ctx.fillText("+8s", x, y + 0.5);
+      }
+
+      // Golden Pearl subtle aura ring
+      if (specialTile === "pearl" && !special) {
+        ctx.beginPath();
+        ctx.arc(x, y, r * 0.98, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(253, 224, 71, 0.9)";
+        ctx.lineWidth = 2.1;
+        ctx.stroke();
+      }
+
       // Star x2 golden ring & emblem
-      if (bonus === 2 && !special && obstacle !== "stone") {
+      if (bonus === 2 && !special && !specialTile && obstacle !== "stone") {
         ctx.beginPath();
         ctx.arc(x, y, r * 0.92, 0, Math.PI * 2);
         ctx.strokeStyle = "rgba(255, 224, 102, 0.92)";
@@ -551,41 +838,93 @@
       ctx.restore();
     }
 
+    _ensureBackdropCache(theme, metrics) {
+      const { width, height, playLeft, playRight, playTop, playWidth, launcherY, radius } = metrics;
+      const bgEntry = this.bgImages[theme.id];
+      const bgReady = !!(bgEntry && bgEntry.ready && bgEntry.img.naturalWidth > 0);
+      const key = `${theme.id}|${width}|${height}|${this.dpr}|${bgReady ? 1 : 0}|${Math.round(launcherY)}`;
+      if (this._backdropCache && this._backdropKey === key) return this._backdropCache;
+
+      const off = this._backdropCache || document.createElement("canvas");
+      off.width = Math.max(1, Math.round(width * this.dpr));
+      off.height = Math.max(1, Math.round(height * this.dpr));
+      const c = off.getContext("2d", { alpha: false });
+      c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+      const bgGrad = c.createLinearGradient(0, 0, 0, height);
+      bgGrad.addColorStop(0, theme.bgTop);
+      bgGrad.addColorStop(0.55, theme.bgMid);
+      bgGrad.addColorStop(1, theme.bgBot);
+      c.fillStyle = bgGrad;
+      c.fillRect(0, 0, width, height);
+
+      c.save();
+      const fieldGrad = c.createLinearGradient(0, playTop, 0, height);
+      fieldGrad.addColorStop(0, theme.fieldTop);
+      fieldGrad.addColorStop(1, theme.fieldBot);
+      c.fillStyle = fieldGrad;
+      c.fillRect(playLeft, playTop, playWidth, height - playTop);
+
+      c.beginPath();
+      c.rect(playLeft, playTop, playWidth, height - playTop);
+      c.clip();
+
+      if (bgReady) {
+        const iw = bgEntry.img.naturalWidth;
+        const ih = bgEntry.img.naturalHeight;
+        const fh = height - playTop;
+        const scale = Math.max(playWidth / iw, fh / ih);
+        const dw = iw * scale;
+        const dh = ih * scale;
+        c.drawImage(bgEntry.img, playLeft + (playWidth - dw) * 0.5, playTop + (fh - dh) * 0.5, dw, dh);
+      }
+
+      const hexPat = this._getHexPattern(theme);
+      if (hexPat) {
+        c.fillStyle = hexPat;
+        c.fillRect(playLeft, playTop, playWidth, height - playTop);
+      }
+      c.restore();
+
+      // Glossy beveled glass side rails
+      c.fillStyle = theme.railLight;
+      c.fillRect(playLeft - 2, playTop, 2, height - playTop);
+      c.fillRect(playRight, playTop, 2, height - playTop);
+      c.fillStyle = theme.railDark;
+      c.fillRect(playLeft, playTop, 1, height - playTop);
+      c.fillRect(playRight - 1, playTop, 1, height - playTop);
+
+      // Launcher deck bottom fade
+      const deckTop = launcherY - radius * 1.48;
+      const deckGrad = c.createLinearGradient(0, deckTop, 0, height);
+      deckGrad.addColorStop(0, "rgba(0,0,0,0)");
+      deckGrad.addColorStop(0.28, theme.deckMid);
+      deckGrad.addColorStop(1, theme.deckBot);
+      c.fillStyle = deckGrad;
+      c.fillRect(playLeft, deckTop, playWidth, height - deckTop);
+
+      this._backdropCache = off;
+      this._backdropKey = key;
+      return off;
+    }
+
     render(state, nowSec) {
       const ctx = this.ctx;
       const theme = THEMES[state.themeId] || THEMES.lavender;
       const { width, height, playLeft, playRight, playTop, playWidth } = state.metrics;
 
-      // 1. Rich layered scenic atmospheric background
-      const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-      bgGrad.addColorStop(0, theme.bgTop);
-      bgGrad.addColorStop(0.55, theme.bgMid);
-      bgGrad.addColorStop(1, theme.bgBot);
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, width, height);
+      // 1. Blit pre-rendered static scenic backdrop (60 FPS Android WebView fast path)
+      const backdrop = this._ensureBackdropCache(theme, state.metrics);
+      ctx.drawImage(backdrop, 0, 0, width, height);
 
-      // Soft inner playfield glow + scenic ambient art + honeycomb watermark + bokeh
+      // Ambient animated overlay + drifting luminous bokeh clipped to playfield
       ctx.save();
-      const fieldGrad = ctx.createLinearGradient(0, playTop, 0, height);
-      fieldGrad.addColorStop(0, theme.fieldTop);
-      fieldGrad.addColorStop(1, theme.fieldBot);
-      ctx.fillStyle = fieldGrad;
-      ctx.fillRect(playLeft, playTop, playWidth, height - playTop);
-
       ctx.beginPath();
       ctx.rect(playLeft, playTop, playWidth, height - playTop);
       ctx.clip();
 
-      // Theme-specific scenic backdrop (60 FPS lightweight Canvas art)
       this._drawThemeScenery(ctx, theme, playLeft, playTop, playWidth, height - playTop, nowSec);
 
-      const hexPat = this._getHexPattern(theme);
-      if (hexPat) {
-        ctx.fillStyle = hexPat;
-        ctx.fillRect(playLeft, playTop, playWidth, height - playTop);
-      }
-
-      // Gently drifting luminous bokeh orbs
       for (let i = 0; i < this.bokehOrbs.length; i++) {
         const o = this.bokehOrbs[i];
         const py = ((o.ny - nowSec * o.speedY) % 1 + 1) % 1;
@@ -596,16 +935,6 @@
         ctx.fillStyle = theme.bokehColors[o.colorIdx];
         ctx.fill();
       }
-      ctx.restore();
-
-      // Glossy beveled glass side rails
-      ctx.save();
-      ctx.fillStyle = theme.railLight;
-      ctx.fillRect(playLeft - 2, playTop, 2, height - playTop);
-      ctx.fillRect(playRight, playTop, 2, height - playTop);
-      ctx.fillStyle = theme.railDark;
-      ctx.fillRect(playLeft, playTop, 1, height - playTop);
-      ctx.fillRect(playRight - 1, playTop, 1, height - playTop);
       ctx.restore();
 
       // Fever x2 golden perimeter aura
@@ -651,7 +980,7 @@
           const scale = cell.popAnim > 0 ? 1 + Math.sin(cell.popAnim * Math.PI) * 0.14 : 1;
           const bx = pos.x + (cell.ox || 0);
           const by = pos.y + (cell.oy || 0);
-          this.drawBubble(cell.color, bx, by, scale, 1, null, cell.obstacle, cell.bonus);
+          this.drawBubble(cell.color, bx, by, scale, 1, null, cell.obstacle, cell.bonus, cell.specialTile);
 
           if (cell.glint > 0) {
             const gAlpha = Math.sin(cell.glint * Math.PI);
@@ -670,7 +999,7 @@
       // 7. Falling detached bubbles
       for (let i = 0; i < state.fallingBubbles.length; i++) {
         const fb = state.fallingBubbles[i];
-        this.drawBubble(fb.color, fb.x, fb.y, fb.scale, fb.alpha, null, fb.obstacle, fb.bonus);
+        this.drawBubble(fb.color, fb.x, fb.y, fb.scale, fb.alpha, null, fb.obstacle, fb.bonus, fb.specialTile);
       }
 
       // 8. Luminous Comet Flight Trail + Active flying shot
@@ -698,18 +1027,7 @@
     _drawThemeScenery(ctx, theme, x, y, w, h, nowSec) {
       ctx.save();
 
-      // 1. Draw cover-fit photorealistic background for the active theme
-      const bgEntry = this.bgImages[theme.id];
-      if (bgEntry && bgEntry.ready && bgEntry.img.naturalWidth > 0) {
-        const iw = bgEntry.img.naturalWidth;
-        const ih = bgEntry.img.naturalHeight;
-        const scale = Math.max(w / iw, h / ih);
-        const dw = iw * scale;
-        const dh = ih * scale;
-        ctx.drawImage(bgEntry.img, x + (w - dw) * 0.5, y + (h - dh) * 0.5, dw, dh);
-      }
-
-      // 2. Subtle living 60 FPS ambient overlay per theme
+      // Subtle living 60 FPS ambient overlay per theme (photo background is cached in _backdropCache)
       if (theme.id === "midnight") {
         // Twinkling starfield over Cosmic Galaxy
         for (let i = 0; i < 22; i++) {
@@ -722,14 +1040,11 @@
           ctx.fill();
         }
       } else if (theme.id === "ocean") {
-        // Swaying sunbeams & rising realistic sea bubbles
+        // Lightweight swaying sunbeams & rising realistic sea bubbles
+        ctx.fillStyle = "rgba(220, 250, 255, 0.08)";
         for (let i = 0; i < 3; i++) {
           const sway = Math.sin(nowSec * 0.55 + i * 1.4) * 18;
           const bx = x + w * (0.20 + i * 0.30) + sway;
-          const beam = ctx.createLinearGradient(bx, y, bx + 40, y + h * 0.68);
-          beam.addColorStop(0, "rgba(220, 250, 255, 0.18)");
-          beam.addColorStop(1, "rgba(220, 250, 255, 0)");
-          ctx.fillStyle = beam;
           ctx.beginPath();
           ctx.moveTo(bx - 16, y);
           ctx.lineTo(bx + 24, y);
@@ -800,46 +1115,48 @@
       ctx.fillStyle = theme.ceilLip;
       ctx.fillRect(playLeft, Math.max(0, ceilBottom - 4), playWidth, 4);
 
-      // Round Countdown Timer ("⏱ 0:50") in vivid red RIGHT INSIDE the descending ceiling
+      // Vivid red countdown progress bar along descending ceiling (always visible; inner pill shown once ceiling descends)
       if (state.roundTimeMax > 0 && state.mode === "playing") {
         const frac = Math.max(0, Math.min(1, state.roundTimeLeft / state.roundTimeMax));
-        const urgent = state.roundTimeLeft <= 10.0;
+        const urgent = state.customTimerSec > 0 && state.roundTimeLeft <= 10.0;
         const barW = playWidth * frac;
         ctx.fillStyle = urgent
           ? (Math.sin(performance.now() * 0.018) > 0 ? "#ff1e3c" : "#f97316")
           : "#e11d48";
         ctx.fillRect(playLeft, Math.max(0, ceilBottom - 4), barW, 4);
 
-        const totalSecs = Math.max(0, Math.ceil(state.roundTimeLeft));
-        const mins = Math.floor(totalSecs / 60);
-        const remSecs = totalSecs % 60;
-        const label = `⏱ ${mins}:${remSecs < 10 ? "0" : ""}${remSecs}`;
-        const pulse = urgent ? 1 + 0.08 * Math.abs(Math.sin(performance.now() * 0.015)) : 1;
+        if (state.visualCeilingY > 16) {
+          const totalSecs = Math.max(0, Math.ceil(state.roundTimeLeft));
+          const mins = Math.floor(totalSecs / 60);
+          const remSecs = totalSecs % 60;
+          const label = `⏱ ${mins}:${remSecs < 10 ? "0" : ""}${remSecs}`;
+          const pulse = urgent ? 1 + 0.08 * Math.abs(Math.sin(performance.now() * 0.015)) : 1;
 
-        ctx.save();
-        const badgeW = 74;
-        const badgeH = 20;
-        const bx = playLeft + playWidth / 2;
-        const by = Math.max(12, ceilBottom - 14.5);
-        ctx.translate(bx, by);
-        ctx.scale(pulse, pulse);
+          ctx.save();
+          const badgeW = 74;
+          const badgeH = 20;
+          const bx = playLeft + playWidth / 2;
+          const by = Math.max(12, ceilBottom - 14.5);
+          ctx.translate(bx, by);
+          ctx.scale(pulse, pulse);
 
-        this._roundRect(ctx, -badgeW / 2, -badgeH / 2, badgeW, badgeH, 10);
-        const pillGrad = ctx.createLinearGradient(0, -badgeH / 2, 0, badgeH / 2);
-        pillGrad.addColorStop(0, urgent ? "#ff2a46" : "#f43f5e");
-        pillGrad.addColorStop(1, urgent ? "#b91c1c" : "#be123c");
-        ctx.fillStyle = pillGrad;
-        ctx.fill();
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.88)";
-        ctx.lineWidth = 1.4;
-        ctx.stroke();
+          this._roundRect(ctx, -badgeW / 2, -badgeH / 2, badgeW, badgeH, 10);
+          const pillGrad = ctx.createLinearGradient(0, -badgeH / 2, 0, badgeH / 2);
+          pillGrad.addColorStop(0, urgent ? "#ff2a46" : "#f43f5e");
+          pillGrad.addColorStop(1, urgent ? "#b91c1c" : "#be123c");
+          ctx.fillStyle = pillGrad;
+          ctx.fill();
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.88)";
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
 
-        ctx.font = "900 12px system-ui, -apple-system, sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillStyle = "#ffffff";
-        ctx.fillText(label, 0, 0.5);
-        ctx.restore();
+          ctx.font = "900 12px system-ui, -apple-system, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = "#ffffff";
+          ctx.fillText(label, 0, 0.5);
+          ctx.restore();
+        }
       }
     }
 
@@ -939,8 +1256,9 @@
 
     _drawTrajectory(ctx, state, nowSec) {
       const pts = state.trajectory.points;
-      const activeSpecial = state.activeSpecial;
-      const activeColor = BUBBLE_PALETTE[state.activeColor] || BUBBLE_PALETTE[0];
+      const previewColor = state.shot ? state.nextColor : state.activeColor;
+      const activeSpecial = state.shot ? null : state.activeSpecial;
+      const activeColor = BUBBLE_PALETTE[previewColor] || BUBBLE_PALETTE[0];
       const dotColor = activeSpecial === "fireball"
         ? "#f97316"
         : activeSpecial === "lightning"
@@ -953,15 +1271,15 @@
 
       const { radius } = state.metrics;
       ctx.save();
-      const dotSpacing = Math.max(10.5, radius * 0.70);
-      const offset = (nowSec * 58) % dotSpacing;
+      const dotSpacing = Math.max(13, radius * 0.84);
+      const offset = (nowSec * 90) % dotSpacing;
 
-      // Compute total path length for smooth size taper
       let totalLen = 0;
       for (let i = 0; i < pts.length - 1; i++) {
         totalLen += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
       }
 
+      const dots = [];
       let carried = offset;
       let traveled = 0;
       for (let i = 0; i < pts.length - 1; i++) {
@@ -979,30 +1297,34 @@
           const x = p1.x + ux * dist;
           const y = p1.y + uy * dist;
           const progress = Math.min(1, (traveled + dist) / Math.max(1, totalLen));
-          const pearlR = 4.2 - progress * 1.4;
-
-          // Soft outer glow halo
-          ctx.beginPath();
-          ctx.arc(x, y, pearlR + 2.2, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(255, 255, 255, 0.76)";
-          ctx.fill();
-
-          // Tinted luminous pearl core
-          ctx.beginPath();
-          ctx.arc(x, y, pearlR, 0, Math.PI * 2);
-          ctx.fillStyle = dotColor;
-          ctx.fill();
-
-          // Tiny specular dot on pearl
-          ctx.beginPath();
-          ctx.arc(x - pearlR * 0.28, y - pearlR * 0.28, Math.max(0.8, pearlR * 0.3), 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
-          ctx.fill();
-
+          dots.push({ x, y, pr: 4.3 - progress * 1.4 });
           dist += dotSpacing;
         }
         carried = dist - segLen;
         traveled += segLen;
+      }
+
+      if (dots.length > 0) {
+        // Batched outer luminous halo (1 draw call instead of ~55)
+        ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
+        ctx.beginPath();
+        for (let i = 0; i < dots.length; i++) {
+          const d = dots[i];
+          const hr = d.pr + 2.2;
+          ctx.moveTo(d.x + hr, d.y);
+          ctx.arc(d.x, d.y, hr, 0, Math.PI * 2);
+        }
+        ctx.fill();
+
+        // Batched color-matched inner core (1 draw call)
+        ctx.fillStyle = dotColor;
+        ctx.beginPath();
+        for (let i = 0; i < dots.length; i++) {
+          const d = dots[i];
+          ctx.moveTo(d.x + d.pr, d.y);
+          ctx.arc(d.x, d.y, d.pr, 0, Math.PI * 2);
+        }
+        ctx.fill();
       }
 
       // Translucent 3D Ghost Bubble Preview at exact target slot
@@ -1010,7 +1332,7 @@
         const targetPos = state.cellToXY(state.trajectory.targetCell.r, state.trajectory.targetCell.c);
         const pulse = 0.95 + 0.05 * Math.sin(nowSec * 9);
 
-        this.drawBubble(state.activeColor, targetPos.x, targetPos.y, 0.96 * pulse, 0.36, activeSpecial);
+        this.drawBubble(previewColor, targetPos.x, targetPos.y, 0.96 * pulse, 0.36, activeSpecial);
 
         ctx.globalAlpha = 0.90;
         ctx.strokeStyle = dotColor;
@@ -1041,18 +1363,10 @@
     }
 
     _drawLauncher(ctx, state, theme, nowSec) {
-      const { launcherX, launcherY, nextX, nextY, powerX, powerY, radius, playLeft, playRight } = state.metrics;
+      const { launcherX, launcherY, nextX, nextY, powerX, powerY, radius } = state.metrics;
       const activePal = BUBBLE_PALETTE[state.activeColor] || BUBBLE_PALETTE[0];
 
       ctx.save();
-      const deckTop = launcherY - radius * 1.48;
-      const deckGrad = ctx.createLinearGradient(0, deckTop, 0, state.metrics.height);
-      deckGrad.addColorStop(0, "rgba(0,0,0,0)");
-      deckGrad.addColorStop(0.28, theme.deckMid);
-      deckGrad.addColorStop(1, theme.deckBot);
-      ctx.fillStyle = deckGrad;
-      ctx.fillRect(playLeft, deckTop, playRight - playLeft, state.metrics.height - deckTop);
-
       const ringR = radius * 1.42;
 
       // Soft color-matched ambient aura behind turret
@@ -1064,25 +1378,35 @@
       ctx.fillStyle = aura;
       ctx.fill();
 
-      // Rotating 3D sculpted aim nozzle / barrel
+      // Rotating 3D sculpted aiming arrow / nozzle (sharp tip & color-matched)
       ctx.save();
       ctx.translate(launcherX, launcherY);
       ctx.rotate(state.aimAngle);
-      const barrelGrad = ctx.createLinearGradient(0, -10, 0, 10);
-      barrelGrad.addColorStop(0, state.aimCancelled ? "#cbd5e1" : "#60a5fa");
-      barrelGrad.addColorStop(0.5, state.aimCancelled ? "#94a3b8" : (state.feverShots > 0 ? "#f59e0b" : "#2563eb"));
-      barrelGrad.addColorStop(1, state.aimCancelled ? "#64748b" : "#1e3a8a");
+      const barrelGrad = ctx.createLinearGradient(0, -11, 0, 11);
+      if (state.aimCancelled) {
+        barrelGrad.addColorStop(0, "#cbd5e1");
+        barrelGrad.addColorStop(0.5, "#94a3b8");
+        barrelGrad.addColorStop(1, "#64748b");
+      } else if (state.feverShots > 0) {
+        barrelGrad.addColorStop(0, "#fef08a");
+        barrelGrad.addColorStop(0.5, "#f59e0b");
+        barrelGrad.addColorStop(1, "#b45309");
+      } else {
+        barrelGrad.addColorStop(0, activePal.core);
+        barrelGrad.addColorStop(0.5, activePal.mid);
+        barrelGrad.addColorStop(1, activePal.deep);
+      }
       ctx.beginPath();
-      ctx.moveTo(ringR + 13, 0);
-      ctx.lineTo(ringR - 3, -9.5);
+      ctx.moveTo(ringR + 18, 0);
+      ctx.lineTo(ringR - 2, -10.5);
       ctx.lineTo(ringR - 6, -5);
       ctx.lineTo(ringR - 6, 5);
-      ctx.lineTo(ringR - 3, 9.5);
+      ctx.lineTo(ringR - 2, 10.5);
       ctx.closePath();
       ctx.fillStyle = barrelGrad;
       ctx.fill();
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.88)";
+      ctx.lineWidth = 1.4;
       ctx.stroke();
       ctx.restore();
 
@@ -1116,10 +1440,12 @@
         ctx.stroke();
       }
 
-      // Active Bubble in Launcher
+      // Active Bubble in Launcher (or subtle rapid-fire next preview while shot is in flight)
       if (!state.shot && (state.activeColor !== null || state.activeSpecial)) {
         const bob = state.swapAnim > 0 ? 1 + Math.sin(state.swapAnim * Math.PI) * 0.16 : 1;
         this.drawBubble(state.activeColor, launcherX, launcherY, bob, 1, state.activeSpecial);
+      } else if (state.shot && state.nextColor !== null) {
+        this.drawBubble(state.nextColor, launcherX, launcherY, 0.64, 0.46);
       }
 
       // Safe Cancel Pill
@@ -1139,7 +1465,7 @@
       }
 
       // DROP countdown pips centered below launcher
-      const pipY = launcherY + ringR + 8;
+      const pipY = Math.min(state.metrics.height - 5, launcherY + ringR + 6);
       const totalPips = state.shotsPerDrop;
       const remaining = Math.max(0, state.shotsUntilDrop);
       const pipGap = 9.5;
@@ -1179,7 +1505,8 @@
       const swapTxt = global.BubbleI18n
         ? (state.swapsLeft > 0 ? global.BubbleI18n.t("swapLabel", { n: state.swapsLeft }) : global.BubbleI18n.t("swapAdLabel"))
         : (state.swapsLeft > 0 ? `SWAP (${state.swapsLeft})` : "SWAP +AD");
-      ctx.fillText(swapTxt, nextX, nextY + sideRingR + 4);
+      const swapLabelY = Math.min(state.metrics.height - 10, nextY + sideRingR + 2);
+      ctx.fillText(swapTxt, nextX, swapLabelY);
 
       // RIGHT: Power-Up Charge Socket
       const isReady = state.powerCharge >= state.powerChargeMax;
@@ -1225,7 +1552,8 @@
         : isReady
           ? state.readyPowerType.toUpperCase()
           : `${state.powerCharge}/${state.powerChargeMax} +AD`;
-      ctx.fillText(pLabel, powerX, powerY + sideRingR + 4);
+      const powerLabelY = Math.min(state.metrics.height - 10, powerY + sideRingR + 2);
+      ctx.fillText(pLabel, powerX, powerLabelY);
 
       ctx.restore();
     }

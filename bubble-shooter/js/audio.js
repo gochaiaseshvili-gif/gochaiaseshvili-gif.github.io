@@ -13,6 +13,8 @@
       this.ctx = null;
       this.muted = this._loadMute();
       this._lastAimTick = 0;
+      this._lastBucketHit = 0;
+      this._lastWallBounce = 0;
     }
 
     _loadMute() {
@@ -103,6 +105,9 @@
     }
 
     wallBounce() {
+      const nowMs = performance.now();
+      if (nowMs - this._lastWallBounce < 35) return;
+      this._lastWallBounce = nowMs;
       this._playTone({ type: "triangle", freqStart: 520, freqEnd: 340, duration: 0.055, volume: 0.1 });
     }
 
@@ -136,6 +141,9 @@
     }
 
     bucketHit(mult) {
+      const nowMs = performance.now();
+      if (nowMs - this._lastBucketHit < 45) return;
+      this._lastBucketHit = nowMs;
       const freq = mult >= 5 ? 1046.5 : mult >= 3 ? 880 : 698.46;
       this._playTone({ type: "triangle", freqStart: freq, freqEnd: freq * 1.12, duration: 0.11, volume: 0.11 });
     }
@@ -147,19 +155,44 @@
     }
 
     pop(clusterSize, comboLevel) {
+      const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.5];
       const count = Math.min(6, Math.max(1, clusterSize || 3));
-      const baseFreq = 420 + Math.min(comboLevel || 0, 6) * 45;
+      const baseIdx = Math.min(4, Math.max(0, (comboLevel || 1) - 1));
       for (let i = 0; i < count; i++) {
-        const f = baseFreq + i * 72;
+        const f = scale[Math.min(scale.length - 1, baseIdx + i)];
         this._playTone({
           type: "sine",
-          freqStart: f * 0.85,
-          freqEnd: f * 1.38,
-          duration: 0.09,
-          delay: i * 0.032,
+          freqStart: f * 0.9,
+          freqEnd: f * 1.18,
+          duration: 0.095,
+          delay: i * 0.03,
           volume: 0.13
         });
       }
+    }
+
+    pearlFree() {
+      [783.99, 987.77, 1174.66, 1567.98].forEach((f, idx) => {
+        this._playTone({ type: "triangle", freqStart: f, freqEnd: f * 1.04, duration: 0.14, delay: idx * 0.045, volume: 0.13 });
+      });
+    }
+
+    timeBonus() {
+      [659.25, 880.0, 1174.66].forEach((f, idx) => {
+        this._playTone({ type: "sine", freqStart: f, freqEnd: f * 1.06, duration: 0.11, delay: idx * 0.04, volume: 0.12 });
+      });
+    }
+
+    bankShot() {
+      [587.33, 880.0, 1174.66].forEach((f, idx) => {
+        this._playTone({ type: "triangle", freqStart: f, freqEnd: f * 1.08, duration: 0.12, delay: idx * 0.035, volume: 0.12 });
+      });
+    }
+
+    giftOpen() {
+      [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((f, idx) => {
+        this._playTone({ type: "triangle", freqStart: f, freqEnd: f * 1.03, duration: 0.16, delay: idx * 0.055, volume: 0.12 });
+      });
     }
 
     drop(count) {
@@ -178,13 +211,14 @@
     }
 
     combo(level) {
-      const root = level >= 3 ? 659.25 : 523.25;
+      const pentatonic = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+      const root = pentatonic[Math.min(pentatonic.length - 1, Math.max(0, (level || 1) - 1))];
       const chord = [root, root * 1.25, root * 1.5, root * 2];
       chord.forEach((f, idx) => {
         this._playTone({
           type: "triangle",
           freqStart: f,
-          freqEnd: f * 1.01,
+          freqEnd: f * 1.02,
           duration: 0.16,
           delay: idx * 0.04,
           volume: 0.1
