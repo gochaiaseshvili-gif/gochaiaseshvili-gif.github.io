@@ -211,8 +211,72 @@
       const val = Math.max(0, Number(px) || 0);
       document.documentElement.style.setProperty("--ad-banner-reserve", val + "px");
       global.dispatchEvent(new Event("resize"));
+    },
+
+    isPrivacyOptionsRequired() {
+      try {
+        const bridge = global.AndroidBridge;
+        if (bridge && typeof bridge.isPrivacyOptionsRequired === "function") {
+          return !!bridge.isPrivacyOptionsRequired();
+        }
+      } catch (_err) {
+        // Ignore bridge errors
+      }
+      return false;
+    },
+
+    showPrivacyOptions() {
+      safeCall("showPrivacyOptions");
+    },
+
+    openPrivacyPolicy() {
+      const url = "https://gochaiaseshvili-gif.github.io/privacy-policy.html";
+      if (!safeCall("openPrivacyPolicy")) {
+        try {
+          global.open(url, "_blank", "noopener,noreferrer");
+        } catch (_err) {
+          global.location.href = url;
+        }
+      }
+    },
+
+    onFullscreenAdState(active) {
+      try {
+        if (global.bubbleShooterApp && typeof global.bubbleShooterApp.onFullscreenAdState === "function") {
+          global.bubbleShooterApp.onFullscreenAdState(!!active);
+        }
+      } catch (_err) {
+        // Ignore
+      }
+    },
+
+    onBackPressed() {
+      try {
+        if (global.bubbleShooterApp && typeof global.bubbleShooterApp.handleBackNavigation === "function") {
+          return !!global.bubbleShooterApp.handleBackNavigation();
+        }
+      } catch (_err) {
+        // Ignore
+      }
+      return false;
+    },
+
+    onLowMemory() {
+      try {
+        if (global.bubbleShooterApp && typeof global.bubbleShooterApp.onLowMemory === "function") {
+          global.bubbleShooterApp.onLowMemory();
+        }
+      } catch (_err) {
+        // Ignore
+      }
     }
   };
+
+  if (global.AndroidBridge) {
+    try {
+      document.documentElement.style.setProperty("--ad-banner-reserve", "54px");
+    } catch (_err) {}
+  }
 
   global.BubbleBridge = NativeBridge;
 })(window);

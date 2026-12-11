@@ -98,8 +98,9 @@
               <span class="mini-orb orb-violet"></span>
             </div>
             <h2 id="name-title" class="modal-title modal-title--sm">Welcome!</h2>
-            <p id="name-sub" class="modal-subtitle">Enter your name so we can cheer you on!</p>
-            <input id="input-player-name" class="name-input" type="text" maxlength="18" autocomplete="off" placeholder="Your name..." aria-label="Player Name" />
+            <p id="name-sub" class="modal-subtitle">Enter an optional nickname so we can cheer you on!</p>
+            <input id="input-player-name" class="name-input" type="text" maxlength="18" autocomplete="off" placeholder="Nickname (optional)..." aria-label="Player Nickname" />
+            <p id="name-local-note" class="local-privacy-note">Saved on your device only &bull; Never shared online</p>
             <button id="btn-save-name" class="primary-btn" type="button">CONTINUE</button>
             <button id="btn-skip-name" class="secondary-btn" type="button">SKIP</button>
           </div>
@@ -156,6 +157,19 @@
               </div>
             </div>
 
+            <div id="stage-round-picker" class="round-picker" aria-label="Stage Round Selector">
+              <div class="round-picker-top">
+                <button id="btn-round-prev" class="round-step-btn" type="button" aria-label="Previous Round">&#9664;</button>
+                <div class="round-picker-center">
+                  <span id="start-world-badge" class="world-badge">🌊 Ocean Cove</span>
+                  <span id="start-current-round" class="round-picker-label">Round 1</span>
+                  <span id="start-luxury-frame" class="luxury-frame-pill">✨ Classic Frame • 10★ → Pearl</span>
+                </div>
+                <button id="btn-round-next" class="round-step-btn" type="button" aria-label="Next Round">&#9654;</button>
+              </div>
+              <div id="star-road" class="star-road" aria-label="Round Stars Map"></div>
+            </div>
+
             <button id="btn-play" class="primary-btn" type="button">PLAY NOW</button>
             <p class="hint-text">Tap shooter or NEXT to change color &bull; Drag below launcher to cancel &bull; Tap Power-Up when charged</p>
           </div>
@@ -199,7 +213,10 @@
                 <span id="clear-next-round" class="meta-v">Round 2</span>
               </div>
             </div>
-            <button id="btn-open-gift" class="gift-btn hidden" type="button">🎁 OPEN 3-ROUND GIFT BOX!</button>
+            <button id="btn-open-gift" class="gift-btn gift-shell-btn hidden" type="button">
+              <span class="gift-shell-icon" aria-hidden="true">🐚</span>
+              <span id="lbl-open-gift" class="gift-shell-text">TAP TO OPEN PEARL TREASURE!</span>
+            </button>
             <button id="btn-double-bonus" class="reward-btn" type="button">▶ WATCH AD &mdash; 2x BONUS</button>
             <button id="btn-next-stage" class="primary-btn" type="button">NEXT ROUND</button>
           </div>
@@ -270,8 +287,11 @@
                 </svg>
                 <span id="lbl-sound-state">Sound: ON</span>
               </button>
+              <button id="btn-music" class="settings-row-btn" type="button" aria-label="Toggle Music">🎵 Music: ON</button>
               <button id="btn-lang" class="settings-row-btn" type="button">🌐 Language</button>
-              <button id="btn-restart" class="settings-row-btn" type="button">↻ Restart Game</button>
+              <button id="btn-restart" class="settings-row-btn" type="button">↻ Restart Round</button>
+              <button id="btn-ad-privacy" class="settings-row-btn hidden" type="button">🛡️ Ad Privacy Settings</button>
+              <button id="btn-privacy-policy" class="settings-row-btn" type="button">🔒 Privacy Policy</button>
             </div>
             <button id="btn-close-settings" class="primary-btn" type="button">DONE</button>
           </div>

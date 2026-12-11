@@ -23,6 +23,8 @@
   const STORAGE_KEYS = {
     bestScore: "com.iasegstudio.bubbleshooter.bestScore",
     bestRound: "com.iasegstudio.bubbleshooter.bestRound",
+    currentStageRound: "com.iasegstudio.bubbleshooter.currentStageRound",
+    currentStageScore: "com.iasegstudio.bubbleshooter.currentStageScore",
     endlessBest: "com.iasegstudio.bubbleshooter.endlessBest",
     endlessWaves: "com.iasegstudio.bubbleshooter.endlessWaves",
     theme: "com.iasegstudio.bubbleshooter.theme",
@@ -32,6 +34,7 @@
     nameAsked: "com.iasegstudio.bubbleshooter.nameAsked",
     customTimerSec: "com.iasegstudio.bubbleshooter.customTimerSec",
     totalStars: "com.iasegstudio.bubbleshooter.totalStars",
+    roundStarsMap: "com.iasegstudio.bubbleshooter.roundStarsMap",
     streakDays: "com.iasegstudio.bubbleshooter.streakDays",
     lastClaimDate: "com.iasegstudio.bubbleshooter.lastClaimDate",
     roundsSinceGift: "com.iasegstudio.bubbleshooter.roundsSinceGift"
@@ -61,10 +64,10 @@
       maxColors: 6,
       startColors: 4,
       rowOffset: 0,
-      shotsBase: 5,
-      shotsMin: 4,
+      shotsBase: 6,
+      shotsMin: 5,
       roundTimeSec: 60,
-      dropIntervalSec: 15,
+      dropIntervalSec: 18,
       iceRate: 0.085,
       stoneRate: 0.045,
       powerChargeMax: 3,
@@ -77,10 +80,10 @@
       maxColors: 6,
       startColors: 5,
       rowOffset: 1,
-      shotsBase: 3,
-      shotsMin: 3,
+      shotsBase: 5,
+      shotsMin: 4,
       roundTimeSec: 50,
-      dropIntervalSec: 8.5,
+      dropIntervalSec: 13,
       iceRate: 0.13,
       stoneRate: 0.075,
       powerChargeMax: 4,
@@ -91,6 +94,7 @@
   class BubbleShooterGame {
     constructor() {
       this.canvas = document.getElementById("game-canvas");
+      this.stageWrap = document.getElementById("stage-wrap");
       this.boardFrame = document.getElementById("board-frame");
 
       // HUD
@@ -101,6 +105,7 @@
       this.btnLang = document.getElementById("btn-lang");
       this.btnTheme = document.getElementById("btn-theme");
       this.btnSound = document.getElementById("btn-sound");
+      this.btnMusic = document.getElementById("btn-music");
       this.iconSoundOn = document.getElementById("icon-sound-on");
       this.iconSoundOff = document.getElementById("icon-sound-off");
       this.elSoundState = document.getElementById("lbl-sound-state");
@@ -130,10 +135,13 @@
       this.overlayTimer = document.getElementById("overlay-timer");
       this.overlaySettings = document.getElementById("overlay-settings");
       this.btnCloseSettings = document.getElementById("btn-close-settings");
+      this.btnAdPrivacy = document.getElementById("btn-ad-privacy");
+      this.btnPrivacyPolicy = document.getElementById("btn-privacy-policy");
       this.elLangGrid = document.getElementById("lang-grid");
 
       this.btnDoubleBonus = document.getElementById("btn-double-bonus");
       this.btnOpenGift = document.getElementById("btn-open-gift");
+      this.lblOpenGift = document.getElementById("lbl-open-gift");
       this.elClearStars = document.getElementById("clear-stars");
       this.btnReviveAd = document.getElementById("btn-revive-ad");
       this.elDailyStreakBox = document.getElementById("daily-streak-box");
@@ -162,6 +170,14 @@
       this.elStartBestScore = document.getElementById("start-best-score");
       this.elStartSecondLabel = document.getElementById("start-second-label");
       this.elStartBestRound = document.getElementById("start-best-round");
+      this.elStageRoundPicker = document.getElementById("stage-round-picker");
+      this.btnRoundPrev = document.getElementById("btn-round-prev");
+      this.btnRoundNext = document.getElementById("btn-round-next");
+      this.elStartWorldBadge = document.getElementById("start-world-badge");
+      this.elStartCurrentRound = document.getElementById("start-current-round");
+      this.elStartLuxuryFrame = document.getElementById("start-luxury-frame");
+      this.elStarRoad = document.getElementById("star-road");
+      this.btnPlay = document.getElementById("btn-play");
       this.elThemeGrid = document.getElementById("theme-grid");
       this.skinBtns = Array.from(document.querySelectorAll(".skin-btn"));
 
@@ -183,7 +199,13 @@
 
       // Persistent stats
       this.bestScore = this._loadInt(STORAGE_KEYS.bestScore, 0);
-      this.bestRound = this._loadInt(STORAGE_KEYS.bestRound, 1);
+      this.bestRound = Math.max(1, this._loadInt(STORAGE_KEYS.bestRound, 1));
+      this.savedStageRound = Math.max(1, this._loadInt(STORAGE_KEYS.currentStageRound, this.bestRound));
+      if (this.savedStageRound > this.bestRound) {
+        this.bestRound = this.savedStageRound;
+        this._saveInt(STORAGE_KEYS.bestRound, this.bestRound);
+      }
+      this.savedStageScore = Math.max(0, this._loadInt(STORAGE_KEYS.currentStageScore, 0));
       this.endlessBest = this._loadInt(STORAGE_KEYS.endlessBest, 0);
       this.endlessWavesBest = this._loadInt(STORAGE_KEYS.endlessWaves, 1);
       this.themeId = this._loadString(STORAGE_KEYS.theme, "ocean");
@@ -198,6 +220,8 @@
       if (this.customTimerSec > 0 && this.customTimerSec < 10) this.customTimerSec = 10;
       if (this.customTimerSec > 600) this.customTimerSec = 600;
       this.totalStars = this._loadInt(STORAGE_KEYS.totalStars, 0);
+      this.luxuryFrame = this._computeLuxuryFrame();
+      this.roundStars = this._loadRoundStarsMap();
       this.streakDays = this._loadInt(STORAGE_KEYS.streakDays, 0);
       this.lastClaimDate = this._loadString(STORAGE_KEYS.lastClaimDate, "");
       this.roundsSinceGift = this._loadInt(STORAGE_KEYS.roundsSinceGift, 0);
@@ -206,8 +230,8 @@
       this.gameMode = "stage"; // "stage" | "endless"
       this.mode = "start";     // "start" | "playing" | "stage_clear" | "game_over"
       this.isPaused = false;
-      this.score = 0;
-      this.round = 1;          // Round in Stage Mode, Wave in Endless Mode
+      this.score = this.savedStageScore;
+      this.round = this.savedStageRound; // Round in Stage Mode, Wave in Endless Mode
       this.beatBestThisRun = false;
 
       this.grid = [];
@@ -229,6 +253,9 @@
       this.roundGoalType = "clear";
       this.pearlsTotal = 0;
       this.pearlsFreed = 0;
+      this.butterfliesTotal = 0;
+      this.butterfliesFreed = 0;
+      this.flyingButterflies = [];
       this.roundStartScore = 0;
       this.starThresholds = [300, 700, 1200];
       this.pendingStartBoost = null;
@@ -249,6 +276,7 @@
       this.lastStageBonus = 0;
       this.pendingRewardOffer = null; // "swaps" | "powerup"
       this.isWatchingRewardAd = false;
+      this._fullscreenAdActive = false;
 
       this.activeColor = 0;
       this.nextColor = 1;
@@ -278,7 +306,10 @@
       this.lightningBeams = [];
       this.shotTrail = [];
       this.fallingBubbles = [];
+      this.flyingButterflies = [];
       this.floatTexts = [];
+      this.auroraFlash = 0;
+      this.auroraColor = "rgba(251, 191, 36, 1)";
       this.glintCooldown = 0.8;
       this._scorePopTimer = null;
       this.shakeTime = 0;
@@ -310,7 +341,7 @@
       this._syncSoundIcon();
       this._handleResize();
 
-      this._setupRound(1);
+      this._setupRound(this.round);
       this._updateHUD();
       this._updateStartModal();
       this._syncPlayerGreeting();
@@ -356,6 +387,63 @@
       } catch (_e) {}
     }
 
+    _loadRoundStarsMap() {
+      let map = {};
+      try {
+        const raw = global.localStorage.getItem(STORAGE_KEYS.roundStarsMap);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") map = parsed;
+        }
+      } catch (_e) {}
+      for (let r = 1; r < this.bestRound; r++) {
+        if (!map[r]) map[r] = 1;
+      }
+      return map;
+    }
+
+    _saveRoundStarsMap() {
+      try {
+        global.localStorage.setItem(STORAGE_KEYS.roundStarsMap, JSON.stringify(this.roundStars));
+      } catch (_e) {}
+    }
+
+    _worldForRound(roundNum) {
+      const r = Math.max(1, Math.floor(roundNum || 1));
+      if (r <= 3) return { themeId: "ocean", labelKey: "worldOcean" };
+      if (r <= 6) return { themeId: "lavender", labelKey: "worldLake" };
+      if (r <= 9) return { themeId: "sunset", labelKey: "worldSunset" };
+      return { themeId: "midnight", labelKey: "worldSpace" };
+    }
+
+    _computeLuxuryFrame() {
+      if (this.totalStars >= 50) return "diamond";
+      if (this.totalStars >= 25) return "rosegold";
+      if (this.totalStars >= 10) return "pearl";
+      return "classic";
+    }
+
+    _syncLuxuryFrameUI() {
+      this.luxuryFrame = this._computeLuxuryFrame();
+      if (!this.elStartLuxuryFrame) return;
+      const keyMap = {
+        classic: "frameClassic",
+        pearl: "framePearl",
+        rosegold: "frameRoseGold",
+        diamond: "frameDiamond"
+      };
+      const nextMap = {
+        classic: { req: 10, nextKey: "framePearl" },
+        pearl: { req: 25, nextKey: "frameRoseGold" },
+        rosegold: { req: 50, nextKey: "frameDiamond" }
+      };
+      const curName = this._t(keyMap[this.luxuryFrame] || "frameClassic");
+      const nxt = nextMap[this.luxuryFrame];
+      this.elStartLuxuryFrame.textContent = nxt
+        ? `${curName} • ${this._t("frameNextGoal", { n: nxt.req, next: this._t(nxt.nextKey) })}`
+        : curName;
+    }
+
     /* ========================================================================
        UI, Mode Switcher & Unlockable Themes
        ======================================================================== */
@@ -373,6 +461,9 @@
     _applyTheme(id) {
       if (!this.themes[id]) return;
       this.themeId = id;
+      if (this.renderer && typeof this.renderer.ensureThemeImage === "function") {
+        this.renderer.ensureThemeImage(id);
+      }
       document.body.setAttribute("data-theme", id);
       this._saveString(STORAGE_KEYS.theme, id);
     }
@@ -407,6 +498,13 @@
         this.sound.toggleMute();
         this._syncSoundIcon();
       });
+
+      if (this.btnMusic) {
+        this.btnMusic.addEventListener("click", () => {
+          this.sound.toggleMusic();
+          this._syncSoundIcon();
+        });
+      }
 
       this.btnSaveName.addEventListener("click", () => {
         this._finishNamePrompt(true);
@@ -446,7 +544,22 @@
           if (this.isWatchingRewardAd) return;
           this.sound.unlock();
           this._syncSoundIcon();
+          this._syncPrivacyButtonsUI();
           if (this.overlaySettings) this.overlaySettings.classList.remove("hidden");
+        });
+      }
+
+      if (this.btnAdPrivacy) {
+        this.btnAdPrivacy.addEventListener("click", () => {
+          this.sound.unlock();
+          global.BubbleBridge.showPrivacyOptions();
+        });
+      }
+
+      if (this.btnPrivacyPolicy) {
+        this.btnPrivacyPolicy.addEventListener("click", () => {
+          this.sound.unlock();
+          global.BubbleBridge.openPrivacyPolicy();
         });
       }
 
@@ -490,29 +603,28 @@
       if (this.btnPause) {
         this.btnPause.addEventListener("click", () => {
           if (this.mode !== "playing" || this.isWatchingRewardAd) return;
-          this.sound.unlock();
-          this.isPaused = true;
+          this._setPaused(true);
           if (this.overlayPause) this.overlayPause.classList.remove("hidden");
         });
       }
 
       if (this.btnResume) {
         this.btnResume.addEventListener("click", () => {
-          this.isPaused = false;
+          this._setPaused(false);
           if (this.overlayPause) this.overlayPause.classList.add("hidden");
         });
       }
 
       if (this.btnPauseRestart) {
         this.btnPauseRestart.addEventListener("click", () => {
-          this.isPaused = false;
+          this._setPaused(false);
           this.startNewGame();
         });
       }
 
       if (this.btnPauseMenu) {
         this.btnPauseMenu.addEventListener("click", () => {
-          this.isPaused = false;
+          this._setPaused(false);
           this._clearPendingTimers();
           this.mode = "start";
           this._hideAllOverlays();
@@ -610,6 +722,12 @@
         this.modeBtnEndless.classList.remove("is-active");
         this.modeBtnStage.setAttribute("aria-selected", "true");
         this.modeBtnEndless.setAttribute("aria-selected", "false");
+        if (this.mode === "start") {
+          this.round = this.savedStageRound;
+          this.score = this.savedStageScore;
+          this._setupRound(this.round);
+          this._updateHUD();
+        }
         this._updateStartModal();
       });
 
@@ -619,8 +737,32 @@
         this.modeBtnStage.classList.remove("is-active");
         this.modeBtnEndless.setAttribute("aria-selected", "true");
         this.modeBtnStage.setAttribute("aria-selected", "false");
+        if (this.mode === "start") {
+          this.round = 1;
+          this.score = 0;
+          this._setupRound(1);
+          this._updateHUD();
+        }
         this._updateStartModal();
       });
+
+      if (this.btnRoundPrev) {
+        this.btnRoundPrev.addEventListener("click", () => {
+          if (this.gameMode !== "stage" || this.savedStageRound <= 1) return;
+          this.sound.unlock();
+          this.sound.swap();
+          this._selectStageRound(this.savedStageRound - 1);
+        });
+      }
+
+      if (this.btnRoundNext) {
+        this.btnRoundNext.addEventListener("click", () => {
+          if (this.gameMode !== "stage" || this.savedStageRound >= this.bestRound) return;
+          this.sound.unlock();
+          this.sound.swap();
+          this._selectStageRound(this.savedStageRound + 1);
+        });
+      }
 
       this.diffBtns.forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -634,7 +776,7 @@
           this.sound.unlock();
           if (changed) this.sound.swap();
           if (this.mode === "start") {
-            this._setupRound(1);
+            this._setupRound(this.gameMode === "stage" ? this.savedStageRound : 1);
           } else if (changed) {
             this.startNewGame();
           }
@@ -648,6 +790,7 @@
 
       document.getElementById("btn-next-stage").addEventListener("click", () => {
         this.sound.unlock();
+        global.BubbleBridge.onStageClear();
         this._startNextRound();
       });
 
@@ -657,6 +800,10 @@
         this._watchRewardedAd("double_bonus", this.btnDoubleBonus, () => {
           this.doubleBonusClaimed = true;
           this._addScore(this.lastStageBonus);
+          if (this.gameMode === "stage") {
+            this.savedStageScore = this.score;
+            this._saveInt(STORAGE_KEYS.currentStageScore, this.savedStageScore);
+          }
           this.elClearBonus.textContent = this._t("doubleBonusClaimedText", { n: (this.lastStageBonus * 2).toLocaleString() });
           this.elClearScore.textContent = this.score.toLocaleString();
           this.btnDoubleBonus.textContent = this._t("bonusClaimedBtn");
@@ -702,6 +849,7 @@
 
       document.getElementById("btn-play-again").addEventListener("click", () => {
         this.sound.unlock();
+        global.BubbleBridge.onGameOver();
         this.startNewGame();
       });
 
@@ -723,21 +871,39 @@
         this._lastAimPoint = null;
       };
       global.addEventListener("blur", resetPointer);
+      global.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          if (this.handleBackNavigation()) {
+            e.preventDefault();
+          }
+        }
+      });
       document.addEventListener("visibilitychange", () => {
         if (document.hidden) {
           resetPointer();
+          this.sound.suspend(false);
+          if (this.renderer && typeof this.renderer.releaseUnusedBitmaps === "function") {
+            this.renderer.releaseUnusedBitmaps(this.themeId, false);
+          }
           if (this.mode === "playing" && !this.isWatchingRewardAd) {
-            this.isPaused = true;
+            this._setPaused(true);
             if (this.overlayPause) this.overlayPause.classList.remove("hidden");
           }
         } else {
           this._lastFrameTime = performance.now();
+          if (this.renderer && typeof this.renderer.ensureThemeImage === "function") {
+            this.renderer.ensureThemeImage(this.themeId);
+          }
+          if (!this._fullscreenAdActive) {
+            this.sound.resume(false);
+          }
         }
       });
 
-      if (typeof ResizeObserver === "function" && this.boardFrame) {
+      const resizeTarget = this.stageWrap || this.boardFrame;
+      if (typeof ResizeObserver === "function" && resizeTarget) {
         this._resizeObserver = new ResizeObserver(() => this._handleResize());
-        this._resizeObserver.observe(this.boardFrame);
+        this._resizeObserver.observe(resizeTarget);
       }
       if (global.visualViewport) {
         global.visualViewport.addEventListener("resize", () => this._handleResize());
@@ -827,6 +993,7 @@
       setText("btn-close-lang", t("done"));
       setText("name-title", t("nameTitle"));
       setText("name-sub", t("nameSub"));
+      setText("name-local-note", t("nameLocalNote"));
       setText("btn-save-name", t("nameContinue"));
       setText("btn-skip-name", t("nameSkip"));
       if (this.inputPlayerName) this.inputPlayerName.placeholder = t("namePlaceholder");
@@ -859,7 +1026,10 @@
       setText("settings-title", t("settingsTitle"));
       setText("btn-lang", t("changeLanguage"));
       setText("btn-restart", t("restartGame"));
+      setText("btn-ad-privacy", t("adPrivacyBtn"));
+      setText("btn-privacy-policy", t("privacyPolicyBtn"));
       setText("btn-close-settings", t("done"));
+      this._syncPrivacyButtonsUI();
       setText("lbl-bubble-style", t("bubbleStyleLabel"));
       this.skinBtns.forEach((btn) => {
         const s = btn.getAttribute("data-skin");
@@ -895,6 +1065,85 @@
       return DIFFICULTIES[this.difficultyId] || DIFFICULTIES.medium;
     }
 
+    _syncPrivacyButtonsUI() {
+      if (!this.btnAdPrivacy) return;
+      const showUmp = !!(global.BubbleBridge &&
+        typeof global.BubbleBridge.isPrivacyOptionsRequired === "function" &&
+        global.BubbleBridge.isPrivacyOptionsRequired());
+      this.btnAdPrivacy.classList.toggle("hidden", !showUmp);
+    }
+
+    onFullscreenAdState(active) {
+      this._fullscreenAdActive = !!active;
+      if (this._fullscreenAdActive) {
+        this.sound.suspend(true);
+        if (this.renderer && typeof this.renderer.releaseUnusedBitmaps === "function") {
+          this.renderer.releaseUnusedBitmaps(this.themeId, false);
+        }
+      } else {
+        this._lastFrameTime = performance.now();
+        if (!document.hidden) {
+          this.sound.resume(true);
+        }
+      }
+    }
+
+    onLowMemory() {
+      if (this.renderer && typeof this.renderer.releaseUnusedBitmaps === "function") {
+        this.renderer.releaseUnusedBitmaps(this.themeId, true);
+      }
+    }
+
+    handleBackNavigation() {
+      if (this.isWatchingRewardAd || this._fullscreenAdActive) return true;
+      const isOpen = (el) => !!(el && !el.classList.contains("hidden"));
+
+      if (isOpen(this.overlayLang)) {
+        this.overlayLang.classList.add("hidden");
+        return true;
+      }
+      if (isOpen(this.overlayThemes)) {
+        this.overlayThemes.classList.add("hidden");
+        return true;
+      }
+      if (isOpen(this.overlaySettings)) {
+        this.overlaySettings.classList.add("hidden");
+        return true;
+      }
+      if (isOpen(this.overlayTimer)) {
+        this.overlayTimer.classList.add("hidden");
+        return true;
+      }
+      if (isOpen(this.overlayReward)) {
+        this.overlayReward.classList.add("hidden");
+        this.pendingRewardOffer = null;
+        return true;
+      }
+      if (isOpen(this.overlayName)) {
+        this._finishNamePrompt(false);
+        return true;
+      }
+      if (isOpen(this.overlayPause)) {
+        this._setPaused(false);
+        this.overlayPause.classList.add("hidden");
+        return true;
+      }
+      if (this.mode === "playing") {
+        this._setPaused(true);
+        if (this.overlayPause) this.overlayPause.classList.remove("hidden");
+        return true;
+      }
+      if (this.mode === "stage_clear" || this.mode === "game_over") {
+        this._clearPendingTimers();
+        this.mode = "start";
+        this._hideAllOverlays();
+        this._updateStartModal();
+        if (this.overlayStart) this.overlayStart.classList.remove("hidden");
+        return true;
+      }
+      return false;
+    }
+
     _syncSkinUI() {
       this.skinBtns.forEach((btn) => {
         const active = btn.getAttribute("data-skin") === this.bubbleSkin;
@@ -925,43 +1174,60 @@
       if (this.elSoundState) {
         this.elSoundState.textContent = this._t(muted ? "soundOff" : "soundOn");
       }
+      if (this.btnMusic && typeof this.sound.isMusicMuted === "function") {
+        const mMuted = this.sound.isMusicMuted();
+        this.btnMusic.textContent = this._t(mMuted ? "musicOff" : "musicOn");
+        this.btnMusic.setAttribute("aria-pressed", mMuted ? "true" : "false");
+      }
     }
 
     _handleResize() {
-      const rect = this.boardFrame.getBoundingClientRect();
-      if (rect.width < 10 || rect.height < 10) return;
-      this._canvasRect = this.canvas.getBoundingClientRect();
-      const width = Math.floor(rect.width);
-      const height = Math.floor(rect.height);
+      const frameRect = this.boardFrame.getBoundingClientRect();
+      const stageRect = this.stageWrap ? this.stageWrap.getBoundingClientRect() : frameRect;
+      const height = Math.floor(frameRect.height);
+      const availWidth = Math.floor(stageRect.width > 10 ? stageRect.width : frameRect.width);
+      if (availWidth < 10 || height < 10) return;
 
-      const isCompactH = height < 460;
-      const horizontalPad = 4;
-      const widthRatio = isCompactH ? 1.12 : 0.84;
-      const maxPlayWidth = Math.min(width - horizontalPad * 2, height * widthRatio);
-      const playWidth = Math.max(160, maxPlayWidth);
-      const playLeft = (width - playWidth) / 2;
+      const isCompactH = height < 480;
+      const playTop = isCompactH ? 10 : 18;
+      // Guarantee >= 13.8 hex rows vertically (8 max initial rows + ~5.8 full empty playable rows above dangerY)
+      const maxRadiusByHeight = isCompactH
+        ? Math.max(7, (height - 16) / 27.9)
+        : Math.max(8, (height - 27) / 28.7);
+      const maxPlayWidth = Math.min(availWidth - 8, maxRadiusByHeight * 2 * COLS);
+      const playWidth = Math.max(154, maxPlayWidth);
+
+      let width = availWidth;
+      if (this.stageWrap && this.boardFrame && this.boardFrame.style) {
+        const targetFrameW = Math.min(availWidth, Math.max(324, Math.ceil(playWidth + 4)));
+        const nextStyleW = targetFrameW + "px";
+        if (this.boardFrame.style.width !== nextStyleW) {
+          this.boardFrame.style.width = nextStyleW;
+        }
+        width = targetFrameW;
+      } else {
+        width = Math.max(Math.ceil(playWidth), Math.floor(frameRect.width));
+      }
+      this._canvasRect = this.canvas.getBoundingClientRect();
+
+      const playLeft = Math.max(0, (width - playWidth) / 2);
       const playRight = playLeft + playWidth;
-      const playTop = isCompactH ? 12 : Math.max(20, Math.min(26, Math.round(height * 0.045)));
 
       const diameter = playWidth / COLS;
       const radius = diameter / 2;
       const rowH = radius * SQRT3;
 
       const launcherX = playLeft + playWidth / 2;
-      const launcherY = isCompactH
-        ? height - Math.max(24, radius * 1.68)
-        : height - Math.max(76, radius * 4.6) * 0.56;
+      const launcherY = height - Math.max(22, radius * (isCompactH ? 1.65 : 2.05));
       const sideOffset = Math.min(playWidth * 0.35, Math.max(radius * 2.8, playWidth * 0.31));
       const nextX = launcherX - sideOffset;
       const nextY = launcherY + 2;
       const powerX = launcherX + sideOffset;
       const powerY = launcherY + 2;
 
-      const bucketH = isCompactH ? 15 : Math.max(18, Math.min(22, Math.round(radius * 1.35)));
-      const bucketY = isCompactH
-        ? launcherY - radius * 1.72 - bucketH * 0.5
-        : launcherY - radius * 2.25 - bucketH * 0.5;
-      const dangerY = Math.max(playTop + rowH * 4, bucketY - (isCompactH ? 6 : 10));
+      const bucketH = Math.max(14, Math.min(21, Math.round(radius * 1.25)));
+      const bucketY = launcherY - radius * (isCompactH ? 1.68 : 2.05) - bucketH * 0.5;
+      const dangerY = Math.max(playTop + rowH * 9.5, bucketY - (isCompactH ? 6 : 9));
 
       this.metrics = {
         width, height,
@@ -1088,7 +1354,7 @@
         if (!row) continue;
         for (let c = 0; c < row.length; c++) {
           const cell = row[c];
-          if (cell && cell.obstacle !== "stone" && cell.specialTile !== "pearl" && cell.specialTile !== "rainbow") {
+          if (cell && cell.obstacle !== "stone" && cell.specialTile !== "pearl" && cell.specialTile !== "butterfly" && cell.specialTile !== "rainbow") {
             present.add(cell.color);
           }
         }
@@ -1124,33 +1390,79 @@
       }
     }
 
-    startNewGame() {
-      this._clearPendingTimers();
-      this.score = 0;
-      this.round = 1;
-      this.beatBestThisRun = false;
-      this.reviveUsedThisRun = false;
-      this.mode = "playing";
-      this._hideAllOverlays();
-      this._setupRound(1);
+    _selectStageRound(roundNum) {
+      const clamped = Math.max(1, Math.min(this.bestRound, Math.floor(roundNum)));
+      this.savedStageRound = clamped;
+      this._saveInt(STORAGE_KEYS.currentStageRound, clamped);
+      if (clamped === 1) {
+        this.savedStageScore = 0;
+        this._saveInt(STORAGE_KEYS.currentStageScore, 0);
+      }
+      this.round = clamped;
+      this.score = this.savedStageScore;
+      this._applyTheme(this._worldForRound(this.round).themeId);
+      this._setupRound(this.round);
       this._updateHUD();
+      this._updateStartModal();
     }
 
-    _startNextRound() {
+    startNewGame() {
       this._clearPendingTimers();
-      this.round += 1;
-      if (this.round > this.bestRound) {
-        this.bestRound = this.round;
-        this._saveInt(STORAGE_KEYS.bestRound, this.bestRound);
+      if (this.gameMode === "stage") {
+        this.round = Math.max(1, this.savedStageRound || 1);
+        this.score = Math.max(0, this.savedStageScore || 0);
+      } else {
+        this.round = 1;
+        this.score = 0;
       }
+      this.beatBestThisRun = false;
+      this.reviveUsedThisRun = false;
       this.mode = "playing";
       this._hideAllOverlays();
       this._setupRound(this.round);
       this._updateHUD();
     }
 
+    _startNextRound() {
+      this._clearPendingTimers();
+      const nextR = Math.max(this.round + 1, this.savedStageRound || 1);
+      this.round = nextR;
+      this.savedStageRound = nextR;
+      this._saveInt(STORAGE_KEYS.currentStageRound, this.savedStageRound);
+      if (this.round > this.bestRound) {
+        this.bestRound = this.round;
+        this._saveInt(STORAGE_KEYS.bestRound, this.bestRound);
+      }
+      this.savedStageScore = this.score;
+      this._saveInt(STORAGE_KEYS.currentStageScore, this.savedStageScore);
+      this._applyTheme(this._worldForRound(this.round).themeId);
+      this.mode = "playing";
+      this._hideAllOverlays();
+      this._setupRound(this.round);
+      this._updateHUD();
+    }
+
+    _computeDropIntervalSec(roundNum) {
+      const diff = this._getDifficulty();
+      if (diff.dropIntervalSec <= 0) return 0;
+      const minFloor = diff.id === "hard" ? 9.5 : 14.0;
+      let sec = Math.max(minFloor, diff.dropIntervalSec - (Math.max(1, roundNum) - 1) * 0.35);
+      if (this.customTimerSec > diff.roundTimeSec && diff.roundTimeSec > 0) {
+        const scale = Math.min(2.5, this.customTimerSec / diff.roundTimeSec);
+        sec = Math.round(sec * scale * 10) / 10;
+      }
+      return sec;
+    }
+
+    _setPaused(paused) {
+      this.isPaused = !!paused;
+      if (this.sound && typeof this.sound.setGamePaused === "function") {
+        this.sound.setGamePaused(this.isPaused);
+      }
+    }
+
     _setupRound(roundNum) {
-      this.isPaused = false;
+      this._setPaused(false);
       this.grid = [];
       this.parityOffset = 0;
       this.ceilingSteps = 0;
@@ -1193,6 +1505,7 @@
       this.lightningBeams = [];
       this.shotTrail = [];
       this.fallingBubbles = [];
+      this.flyingButterflies = [];
       this.floatTexts = [];
 
       const diff = this._getDifficulty();
@@ -1211,10 +1524,8 @@
       this.roundTimeMax = this.customTimerSec > 0 ? this.customTimerSec : diff.roundTimeSec;
       this.roundTimeLeft = this.roundTimeMax;
       this.roundElapsedSec = 0;
-      this.dropIntervalSec = diff.dropIntervalSec > 0
-        ? Math.max(5.5, diff.dropIntervalSec - (roundNum - 1) * 0.45)
-        : 0;
-      this.dropTimer = this.dropIntervalSec;
+      this.dropIntervalSec = this._computeDropIntervalSec(roundNum);
+      this.dropTimer = this.dropIntervalSec > 0 ? this.dropIntervalSec + 3.0 : 0;
 
       const patternIndex = isEndless ? 0 : (roundNum - 1) % 6;
       const colorPool = [];
@@ -1278,10 +1589,12 @@
 
       this._removeUnanchoredSilent();
 
-      // Place exciting on-board Special Tiles (Pearls on even Stage rounds, +8s Time tiles, On-Board Rainbow)
+      // Place exciting on-board Special Tiles (Clear / Pearls / Butterflies rotating missions, +8s Time tiles, On-Board Rainbow)
       this.roundGoalType = "clear";
       this.pearlsTotal = 0;
       this.pearlsFreed = 0;
+      this.butterfliesTotal = 0;
+      this.butterfliesFreed = 0;
 
       const pickBoardCells = () => {
         const list = [];
@@ -1296,7 +1609,7 @@
         return list;
       };
 
-      if (!isEndless && roundNum % 2 === 0) {
+      if (!isEndless && roundNum % 3 === 2) {
         const midR = Math.max(1, Math.min(this.grid.length - 2, 2));
         const row = this.grid[midR];
         if (row && row.length >= 7) {
@@ -1310,6 +1623,21 @@
             }
           });
           if (this.pearlsTotal > 0) this.roundGoalType = "pearls";
+        }
+      } else if (!isEndless && roundNum % 3 === 0) {
+        const midR = Math.max(1, Math.min(this.grid.length - 2, 2));
+        const row = this.grid[midR];
+        if (row && row.length >= 7) {
+          const targetCols = [1, Math.floor(row.length / 2), row.length - 2];
+          targetCols.forEach((cc) => {
+            if (row[cc]) {
+              row[cc].obstacle = null;
+              row[cc].bonus = 1;
+              row[cc].specialTile = "butterfly";
+              this.butterfliesTotal++;
+            }
+          });
+          if (this.butterfliesTotal > 0) this.roundGoalType = "butterflies";
         }
       }
 
@@ -1344,6 +1672,30 @@
         if (avail.length > 1) {
           this.nextColor = avail[(avail.indexOf(this.activeColor) + 1) % avail.length];
         }
+      }
+
+      if (this.mode === "playing" && !isEndless) {
+        const missionMsg = this.roundGoalType === "pearls"
+          ? this._t("missionPearlsCallout", { n: roundNum, p: this.pearlsTotal })
+          : this.roundGoalType === "butterflies"
+            ? this._t("missionButterfliesCallout", { n: roundNum, p: this.butterfliesTotal })
+            : this._t("missionClearCallout", { n: roundNum });
+        const missionCol = this.roundGoalType === "pearls"
+          ? "#fbbf24"
+          : this.roundGoalType === "butterflies"
+            ? "#f472b6"
+            : "#38bdf8";
+        this.floatTexts.push({
+          x: this.metrics.launcherX,
+          y: this.metrics.height * 0.43,
+          vy: -6,
+          text: missionMsg,
+          color: missionCol,
+          fontSize: 22,
+          isBanner: true,
+          life: 1.65,
+          maxLife: 1.65
+        });
       }
     }
 
@@ -1817,13 +2169,40 @@
       }
 
       const targetCell = isFireball ? null : this._findBestSnapCell(snapX, snapY);
+      let willPop = false;
       if (targetCell) {
         const snapPos = this.cellToPhysicsXY(targetCell.r, targetCell.c);
         points.push({ x: snapPos.x, y: snapPos.y, bounce: false });
+        willPop = this._wouldShotPopAt(targetCell.r, targetCell.c);
       } else {
         points.push({ x: snapX, y: snapY, bounce: false });
       }
-      return { points, targetCell };
+      return { points, targetCell, willPop };
+    }
+
+    _wouldShotPopAt(r, c) {
+      const previewSpecial = this.shot ? null : this.activeSpecial;
+      if (previewSpecial) return true;
+      const previewColor = this.shot ? this.nextColor : this.activeColor;
+      const neighbors = this.getNeighbors(r, c);
+      const matched = new Set();
+      for (let i = 0; i < neighbors.length; i++) {
+        const n = neighbors[i];
+        const cell = this._getCell(n.r, n.c);
+        if (!cell || cell.obstacle === "stone") continue;
+        if (cell.specialTile === "rainbow" || cell.specialTile === "butterfly" || cell.specialTile === "pearl") {
+          if (cell.specialTile === "rainbow") return true;
+          continue;
+        }
+        if (cell.color === previewColor) {
+          const grp = this._findColorCluster(n.r, n.c, previewColor);
+          for (let j = 0; j < grp.length; j++) {
+            matched.add(grp[j].r + "," + grp[j].c);
+            if (matched.size >= 2) return true;
+          }
+        }
+      }
+      return matched.size >= 2;
     }
 
     _hitsAnyBubble(x, y, hitDistSq) {
@@ -1900,7 +2279,7 @@
     _fireShot(traj) {
       this.queuedShot = null;
       const pts = traj.points;
-      const speed = Math.max(2400, this.metrics.height * 4.4);
+      const speed = Math.max(3600, this.metrics.height * 6.4);
       const special = this.activeSpecial;
 
       if (special && special !== "fireball") {
@@ -2025,6 +2404,8 @@
       if (!cell || !cell.specialTile) return;
       if (cell.specialTile === "pearl") {
         this._freePearl(pos.x, pos.y);
+      } else if (cell.specialTile === "butterfly") {
+        this._freeButterfly(pos.x, pos.y);
       } else if (cell.specialTile === "time") {
         this._triggerTimeTileBonus(pos.x, pos.y);
       }
@@ -2037,6 +2418,42 @@
       this.sound.pearlFree();
       this._spawnPopBurst(x, y, 1);
       this._spawnFloatText(x, y - 10, this._t("calloutPearl"), "#fbbf24", 19, true);
+      this._syncGoalAndStarsHUD();
+    }
+
+    _freeButterfly(x, y) {
+      this.butterfliesFreed += 1;
+      const gain = 280 * (this.feverShots > 0 ? 2 : 1);
+      this._addScore(gain);
+      if (typeof this.sound.butterflyFree === "function") {
+        this.sound.butterflyFree();
+      } else {
+        this.sound.pearlFree();
+      }
+      this._spawnPopBurst(x, y, 4);
+      this._spawnFloatText(x, y - 12, this._t("calloutButterfly"), "#f472b6", 19, true);
+
+      const wingPalettes = [
+        ["#f43f5e", "#fbbf24"],
+        ["#a855f7", "#38bdf8"],
+        ["#ec4899", "#fde047"]
+      ];
+      const wp = wingPalettes[this.butterfliesFreed % wingPalettes.length];
+      this.flyingButterflies.push({
+        x,
+        y,
+        baseX: x,
+        vy: -115 - Math.random() * 25,
+        swayAmp: 16 + Math.random() * 12,
+        swayFreq: 4.5 + Math.random() * 1.5,
+        phase: Math.random() * Math.PI * 2,
+        size: Math.max(10, this.metrics.radius * 0.78),
+        primaryCol: wp[0],
+        accentCol: wp[1],
+        sparkleCd: 0.08,
+        life: 2.1,
+        maxLife: 2.1
+      });
       this._syncGoalAndStarsHUD();
     }
 
@@ -2181,7 +2598,7 @@
           const n = neighbors[i];
           const nCell = this._getCell(n.r, n.c);
           if (!nCell || nCell.obstacle === "stone") continue;
-          if (nCell.specialTile === "pearl") {
+          if (nCell.specialTile === "pearl" || nCell.specialTile === "butterfly") {
             toPop.set(n.r + "," + n.c, n);
             continue;
           }
@@ -2283,7 +2700,7 @@
               crackedIce++;
               const pos = this.cellToXY(n.r, n.c);
               this._spawnIceShards(pos.x, pos.y);
-            } else if (nCell.specialTile === "pearl") {
+            } else if (nCell.specialTile === "pearl" || nCell.specialTile === "butterfly") {
               const pos = this.cellToXY(n.r, n.c);
               this.grid[n.r][n.c] = null;
               this._onCellRemoved(nCell, pos);
@@ -2330,16 +2747,21 @@
           this.activeSpecial = "fireball";
           this.sound.feverStart();
           this._triggerShake(0.24, 6);
+          this._spawnDiamondShower(28, "rgba(251, 191, 36, 1)");
           this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.38, "FEVER x2!", "#f59e0b", 32, true);
           global.BubbleBridge.onCombo();
         } else if (hadBounce) {
           this.sound.bankShot();
+          this._spawnDiamondShower(14, "rgba(56, 189, 248, 1)");
           this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.40, this._t("calloutBankShot"), "#f59e0b", 26, true);
         } else if (dropped.length >= 5) {
+          this._spawnDiamondShower(22, "rgba(244, 114, 182, 1)");
           this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.42, this._t("calloutBigDrop"), "#f59e0b", 28, true);
           this._triggerShake(0.22, 5.5);
         } else if (this.comboCount >= 2) {
-          this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.42, "COMBO x" + this.comboCount + "!", "#3b6ef6", 27, true);
+          this._spawnDiamondShower(16, "rgba(167, 139, 250, 1)");
+          const cText = this.comboCount >= 3 ? `${this._t("calloutDazzling")} x${this.comboCount}` : `COMBO x${this.comboCount}!`;
+          this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.42, cText, "#a855f7", 27, true);
           this._triggerShake(0.18, 4);
         } else if (finalCluster.length >= 5) {
           this._spawnFloatText(this.metrics.launcherX, this.metrics.height * 0.44, this._t("calloutNice"), "#10b981", 26, true);
@@ -2411,7 +2833,7 @@
       }
     }
 
-    _dropAllRemainingBubbles() {
+    _dropAllRemainingBubbles(triggerTileEffects) {
       for (let r = 0; r < this.grid.length; r++) {
         const row = this.grid[r];
         if (!row) continue;
@@ -2431,22 +2853,40 @@
             scale: 1,
             alpha: 1
           });
+          if (triggerTileEffects) {
+            this._onCellRemoved(cell, pos);
+          }
           row[c] = null;
         }
       }
     }
 
+    _isStageCollectGoalMet() {
+      if (this.roundGoalType === "pearls") return this.pearlsFreed >= this.pearlsTotal && this.pearlsTotal > 0;
+      if (this.roundGoalType === "butterflies") return this.butterfliesFreed >= this.butterfliesTotal && this.butterfliesTotal > 0;
+      return false;
+    }
+
     _postShotCheck(_didClear, consumedNormalBubble) {
-      // If Pearl collection goal is complete, drop remaining board into multiplier buckets & win!
-      if (this.roundGoalType === "pearls" && this.pearlsFreed >= this.pearlsTotal && this.mode === "playing") {
-        this._dropAllRemainingBubbles();
+      // If Pearl or Butterfly rescue goal is complete, drop remaining board into multiplier buckets & win!
+      if (this._isStageCollectGoalMet() && this.mode === "playing") {
+        this._dropAllRemainingBubbles(false);
         this._handleStageClear();
         return;
       }
 
-      // Prevent soft-lock if only stone bubbles remain on the board
+      // Prevent soft-lock if only non-colored tiles (stone / rainbow / stranded collectible) remain
       if (this._countBoardBubbles() > 0 && this._getActiveColorsOnBoard().length === 0) {
         this._dropAllRemainingStones();
+        this._detachFloatingBubbles();
+        if (this._isStageCollectGoalMet() && this.mode === "playing") {
+          this._dropAllRemainingBubbles(false);
+          this._handleStageClear();
+          return;
+        }
+        if (this._countBoardBubbles() > 0) {
+          this._dropAllRemainingBubbles(true);
+        }
       }
 
       if (this._countBoardBubbles() === 0) {
@@ -2470,7 +2910,7 @@
       if (this.mode === "playing" && !this.shot && this.queuedShot) {
         const queued = this.queuedShot;
         this.queuedShot = null;
-        if (performance.now() - queued.time <= 650) {
+        if (performance.now() - queued.time <= 800) {
           const nextTraj = this._traceShot(
             this.metrics.launcherX,
             this.metrics.launcherY,
@@ -2505,7 +2945,7 @@
           const key = n.r + "," + n.c;
           if (visited.has(key)) continue;
           const cell = this._getCell(n.r, n.c);
-          if (cell && cell.obstacle !== "stone" && cell.specialTile !== "pearl" && (cell.color === color || cell.specialTile === "rainbow")) {
+          if (cell && cell.obstacle !== "stone" && cell.specialTile !== "pearl" && cell.specialTile !== "butterfly" && (cell.color === color || cell.specialTile === "rainbow")) {
             visited.add(key);
             queue.push(n);
           }
@@ -2620,37 +3060,68 @@
       this._lastAimPoint = null;
       this._canvasRect = null;
       this.trajectory = null;
+      const completedRound = this.round;
+      const nextRoundNum = completedRound + 1;
       const timeBonus = this.customTimerSec > 0
         ? Math.max(0, Math.ceil(this.roundTimeLeft)) * 15
         : Math.max(0, Math.round((90 - Math.min(90, this.roundElapsedSec)) * 5));
-      const bonus = 500 * this.round + timeBonus;
+      const bonus = 500 * completedRound + timeBonus;
       this.lastStageBonus = bonus;
       this.doubleBonusClaimed = false;
       this._addScore(bonus);
 
-      // Award 1-3 Stars & update 3-Round Gift Chest counter
+      // Persist unlocked next round & cumulative score immediately so progress is never lost on exit
+      if (this.gameMode === "stage") {
+        this.savedStageRound = nextRoundNum;
+        this._saveInt(STORAGE_KEYS.currentStageRound, this.savedStageRound);
+        if (nextRoundNum > this.bestRound) {
+          this.bestRound = nextRoundNum;
+          this._saveInt(STORAGE_KEYS.bestRound, this.bestRound);
+        }
+        this.savedStageScore = this.score;
+        this._saveInt(STORAGE_KEYS.currentStageScore, this.savedStageScore);
+      }
+
+      // Award 1-3 Stars, save per-round Star Map & update 3-Round Gift Chest counter
       const earnedStars = Math.max(1, this._getRoundStars());
+      if (this.gameMode === "stage") {
+        const prevBestStars = this.roundStars[completedRound] || 0;
+        if (earnedStars > prevBestStars) {
+          this.roundStars[completedRound] = earnedStars;
+          this._saveRoundStarsMap();
+        }
+      }
       this.totalStars += earnedStars;
+      this.luxuryFrame = this._computeLuxuryFrame();
       this._saveInt(STORAGE_KEYS.totalStars, this.totalStars);
       if (this.elClearStars) {
         this.elClearStars.textContent = "★".repeat(earnedStars) + "☆".repeat(3 - earnedStars);
       }
+
+      // Launch celebratory Victory Bubble Fountain & Diamond Shower!
+      this._spawnVictoryFountain(6);
+      this._spawnDiamondShower(26, "rgba(251, 191, 36, 1)");
 
       this.roundsSinceGift += 1;
       this._saveInt(STORAGE_KEYS.roundsSinceGift, this.roundsSinceGift);
       if (this.btnOpenGift) {
         const showGift = this.roundsSinceGift >= 3;
         this.btnOpenGift.classList.toggle("hidden", !showGift);
+        this.btnOpenGift.classList.remove("is-opened");
         this.btnOpenGift.disabled = false;
-        this.btnOpenGift.textContent = this._t("giftBoxBtn");
+        if (this.lblOpenGift) {
+          this.lblOpenGift.textContent = this._t("giftBoxBtn");
+        } else {
+          this.btnOpenGift.textContent = this._t("giftBoxBtn");
+        }
       }
 
       this.sound.stageClear();
       const praiseText = global.BubbleI18n
-        ? global.BubbleI18n.getRoundPraise(this.round, this.playerName)
+        ? global.BubbleI18n.getRoundPraise(completedRound, this.playerName)
         : this._t("calloutStageClear");
 
-      // Explosive 4-second bomb-burst celebration + multi-wave fireworks show!
+      // Explosive celebration + multi-wave fireworks show!
       const cx = this.metrics.launcherX;
       const cy = this.metrics.height * 0.41;
       this.floatTexts.push({
@@ -2662,8 +3133,8 @@
         fontSize: 31,
         isBanner: true,
         isExplosion: true,
-        life: 4.0,
-        maxLife: 4.0
+        life: 1.85,
+        maxLife: 1.85
       });
       this.popRings.push(
         { x: cx, y: cy, startR: 16, endR: this.metrics.playWidth * 0.52, color: "#fbbf24", life: 0.55, maxLife: 0.55 },
@@ -2672,11 +3143,11 @@
       this._triggerShake(0.26, 6);
       this._spawnConfettiBurst(cx, cy, 56);
 
-      // Schedule 3 extra celebratory firework bursts across the sky during the 4 seconds
+      // Schedule 3 extra celebratory firework bursts across the sky
       const fwSpots = [
-        { delay: 650,  x: this.metrics.playLeft + this.metrics.playWidth * 0.26, y: this.metrics.height * 0.28, count: 38, col: "#38bdf8" },
-        { delay: 1450, x: this.metrics.playLeft + this.metrics.playWidth * 0.74, y: this.metrics.height * 0.30, count: 38, col: "#c084fc" },
-        { delay: 2350, x: cx, y: this.metrics.height * 0.25, count: 52, col: "#fbbf24" }
+        { delay: 350,  x: this.metrics.playLeft + this.metrics.playWidth * 0.26, y: this.metrics.height * 0.28, count: 38, col: "#38bdf8" },
+        { delay: 800,  x: this.metrics.playLeft + this.metrics.playWidth * 0.74, y: this.metrics.height * 0.30, count: 38, col: "#c084fc" },
+        { delay: 1250, x: cx, y: this.metrics.height * 0.25, count: 52, col: "#fbbf24" }
       ];
       fwSpots.forEach((fw) => {
         const tid = setTimeout(() => {
@@ -2688,26 +3159,44 @@
         this._celebrationTimers.push(tid);
       });
 
-      global.BubbleBridge.onStageClear();
-
       if (this.elClearPraise) {
         this.elClearPraise.textContent = praiseText;
         this.elClearPraise.classList.remove("hidden");
       }
-      this.elClearTitle.textContent = this._t("roundComplete", { n: this.round });
+      this.elClearTitle.textContent = this._t("roundComplete", { n: completedRound });
       this.elClearBonus.textContent = this._t("stageTimeBonus", { n: bonus.toLocaleString() });
       this.elClearScore.textContent = this.score.toLocaleString();
-      this.elClearNextRound.textContent = this._t("roundLabel", { n: this.round + 1 });
+      this.elClearNextRound.textContent = this._t("roundLabel", { n: nextRoundNum });
       this.btnDoubleBonus.disabled = false;
       this.btnDoubleBonus.textContent = this._t("watchAd2x", { n: bonus.toLocaleString() });
 
-      const delayMs = 3900;
+      const delayMs = 1200;
       this._stageClearTimer = setTimeout(() => {
         if (this.mode === "stage_clear") {
           this.elClearScore.textContent = this.score.toLocaleString();
           this.overlayStageClear.classList.remove("hidden");
         }
       }, delayMs);
+    }
+
+    _spawnVictoryFountain(count) {
+      const { launcherX, bucketY, radius } = this.metrics;
+      const n = Math.max(3, count || 6);
+      for (let i = 0; i < n; i++) {
+        const frac = n > 1 ? i / (n - 1) - 0.5 : 0;
+        this.fallingBubbles.push({
+          color: i % this.palette.length,
+          obstacle: null,
+          bonus: 1,
+          specialTile: null,
+          x: launcherX + frac * radius * 2.2,
+          y: bucketY - radius * 0.6,
+          vx: frac * 260 + (Math.random() - 0.5) * 32,
+          vy: -530 - Math.random() * 120,
+          scale: 0.94,
+          alpha: 1
+        });
+      }
     }
 
     _handleGameOver(reasonText) {
@@ -2722,7 +3211,6 @@
       this.trajectory = null;
       this.sound.gameOver();
       this._triggerShake(0.28, 7);
-      global.BubbleBridge.onGameOver();
 
       const bestVal = this.gameMode === "endless" ? this.endlessBest : this.bestScore;
       this.elOverScore.textContent = this.score.toLocaleString();
@@ -2785,19 +3273,73 @@
     }
 
     _updateStartModal() {
+      const activeStageRound = Math.max(1, this.savedStageRound || 1);
       if (this.gameMode === "endless") {
         this.elStartBestScore.textContent = this.endlessBest.toLocaleString();
         this.elStartSecondLabel.textContent = this._t("topWave");
         this.elStartBestRound.textContent = String(this.endlessWavesBest);
+        if (this.elStageRoundPicker) this.elStageRoundPicker.classList.add("hidden");
+        if (this.btnPlay) this.btnPlay.textContent = this._t("playNow");
       } else {
         this.elStartBestScore.textContent = this.bestScore.toLocaleString();
         this.elStartSecondLabel.textContent = this._t("topRound");
         this.elStartBestRound.textContent = String(this.bestRound);
+        if (this.elStageRoundPicker) {
+          this.elStageRoundPicker.classList.remove("hidden");
+        }
+        const worldInfo = this._worldForRound(activeStageRound);
+        if (this.elStartWorldBadge) {
+          this.elStartWorldBadge.textContent = this._t(worldInfo.labelKey);
+        }
+        if (this.elStartCurrentRound) {
+          this.elStartCurrentRound.textContent = this._t("roundLabel", { n: activeStageRound });
+        }
+        this._renderStarRoad(activeStageRound);
+        if (this.btnRoundPrev) {
+          this.btnRoundPrev.disabled = activeStageRound <= 1;
+        }
+        if (this.btnRoundNext) {
+          this.btnRoundNext.disabled = activeStageRound >= this.bestRound;
+        }
+        if (this.btnPlay) {
+          this.btnPlay.textContent = activeStageRound > 1
+            ? `${this._t("playNow")} • ${this._t("roundLabel", { n: activeStageRound })}`
+            : this._t("playNow");
+        }
       }
       if (this.elStartTotalStars) {
         this.elStartTotalStars.textContent = `${this.totalStars} ★`;
       }
+      this._syncLuxuryFrameUI();
       this._syncDailyStreakUI();
+    }
+
+    _renderStarRoad(activeStageRound) {
+      if (!this.elStarRoad) return;
+      this.elStarRoad.innerHTML = "";
+      const maxVisible = 5;
+      const startR = Math.max(1, Math.min(activeStageRound - 2, Math.max(1, this.bestRound - 3)));
+      for (let i = 0; i < maxVisible; i++) {
+        const r = startR + i;
+        const unlocked = r <= this.bestRound;
+        const stars = Math.min(3, Math.max(0, this.roundStars[r] || 0));
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "star-node" +
+          (r === activeStageRound ? " is-current" : "") +
+          (!unlocked ? " is-locked" : "");
+        btn.disabled = !unlocked;
+        const starStr = unlocked ? ("★".repeat(stars) + "☆".repeat(3 - stars)) : "🔒";
+        btn.innerHTML = `<span class="star-node-num">${r}</span><span class="star-node-stars">${starStr}</span>`;
+        if (unlocked) {
+          btn.addEventListener("click", () => {
+            this.sound.unlock();
+            this.sound.swap();
+            this._selectStageRound(r);
+          });
+        }
+        this.elStarRoad.appendChild(btn);
+      }
     }
 
     _todayDateKey(offsetDays) {
@@ -2851,13 +3393,23 @@
         msg = this._t("giftClaimedRainbow");
       } else {
         this._addScore(400);
+        if (this.gameMode === "stage") {
+          this.savedStageScore = this.score;
+          this._saveInt(STORAGE_KEYS.currentStageScore, this.savedStageScore);
+        }
         msg = this._t("giftClaimedScore");
       }
       if (this.btnOpenGift) {
         this.btnOpenGift.disabled = true;
-        this.btnOpenGift.textContent = msg;
+        this.btnOpenGift.classList.add("is-opened");
+        if (this.lblOpenGift) {
+          this.lblOpenGift.textContent = msg;
+        } else {
+          this.btnOpenGift.textContent = msg;
+        }
       }
       this.sound.giftOpen();
+      this._spawnDiamondShower(22, "rgba(236, 72, 153, 1)");
       this._spawnConfettiBurst();
     }
 
@@ -2874,6 +3426,9 @@
         if (this.roundGoalType === "pearls") {
           this.elGoalPill.classList.remove("hidden");
           this.elGoalPill.textContent = `🦪 ${Math.min(this.pearlsFreed, this.pearlsTotal)}/${this.pearlsTotal}`;
+        } else if (this.roundGoalType === "butterflies") {
+          this.elGoalPill.classList.remove("hidden");
+          this.elGoalPill.textContent = `🦋 ${Math.min(this.butterfliesFreed, this.butterfliesTotal)}/${this.butterfliesTotal}`;
         } else {
           this.elGoalPill.classList.add("hidden");
         }
@@ -2918,6 +3473,8 @@
       this.roundTimeMax = clean > 0 ? clean : diff.roundTimeSec;
       this.roundTimeLeft = this.roundTimeMax;
       this.roundElapsedSec = 0;
+      this.dropIntervalSec = this._computeDropIntervalSec(this.round);
+      this.dropTimer = this.dropIntervalSec > 0 ? this.dropIntervalSec + 1.5 : 0;
       this._syncTimerPickerUI();
       this._updateTimerHUD(true);
       if (this.overlayTimer) this.overlayTimer.classList.add("hidden");
@@ -2966,8 +3523,8 @@
        ======================================================================== */
 
     _pushParticle(p) {
-      if (this.particles.length >= 160) {
-        this.particles.splice(0, this.particles.length - 159);
+      if (this.particles.length >= 95) {
+        this.particles.splice(0, this.particles.length - 94);
       }
       this.particles.push(p);
     }
@@ -3006,6 +3563,28 @@
           color: i % 2 === 0 ? "#e0f7ff" : "#7dd3fc",
           highlight: true, gravity: 420,
           life: 0.36 + Math.random() * 0.18, maxLife: 0.54
+        });
+      }
+    }
+
+    _spawnDiamondShower(count, auroraColor) {
+      this.auroraFlash = 1.0;
+      if (auroraColor) this.auroraColor = auroraColor;
+      const { playLeft, playWidth, playTop } = this.metrics;
+      const cols = ["#ffffff", "#fef08a", "#bae6fd", "#f9a8d4", "#ddd6fe"];
+      const n = Math.max(8, count || 18);
+      for (let i = 0; i < n; i++) {
+        this.particles.push({
+          x: playLeft + Math.random() * playWidth,
+          y: playTop + Math.random() * 24,
+          vx: (Math.random() - 0.5) * 90,
+          vy: 120 + Math.random() * 190,
+          gravity: 160,
+          size: 4.0 + Math.random() * 4.5,
+          color: cols[i % cols.length],
+          star: true,
+          life: 0.65 + Math.random() * 0.45,
+          maxLife: 1.1
         });
       }
     }
@@ -3095,6 +3674,7 @@
 
       if (this.swapAnim > 0) this.swapAnim = Math.max(0, this.swapAnim - dt * 5.5);
       if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
+      if (this.auroraFlash > 0) this.auroraFlash = Math.max(0, this.auroraFlash - dt * 1.45);
 
       // Smart Timer: Auto mode (customTimerSec === 0) NEVER ends the game; Custom timer counts down & ends at 0!
       const themeModalOpen = this.overlayThemes && !this.overlayThemes.classList.contains("hidden");
@@ -3103,7 +3683,7 @@
       const pauseModalOpen = this.overlayPause && !this.overlayPause.classList.contains("hidden");
       const timerModalOpen = this.overlayTimer && !this.overlayTimer.classList.contains("hidden");
       const settingsModalOpen = this.overlaySettings && !this.overlaySettings.classList.contains("hidden");
-      const isActivePlay = this.mode === "playing" && !this.isPaused && !pauseModalOpen && !timerModalOpen && !settingsModalOpen && !themeModalOpen && !langModalOpen && !rewardModalOpen && !this.isWatchingRewardAd;
+      const isActivePlay = this.mode === "playing" && !this.isPaused && !pauseModalOpen && !timerModalOpen && !settingsModalOpen && !themeModalOpen && !langModalOpen && !rewardModalOpen && !this.isWatchingRewardAd && !this._fullscreenAdActive;
 
       if (isActivePlay) {
         this.roundElapsedSec += dt;
@@ -3169,7 +3749,7 @@
       const { playLeft, playRight, radius, bucketY } = this.metrics;
       for (let i = this.fallingBubbles.length - 1; i >= 0; i--) {
         const fb = this.fallingBubbles[i];
-        fb.vy += 1120 * dt;
+        fb.vy += 1650 * dt;
         fb.x += fb.vx * dt;
         fb.y += fb.vy * dt;
 
@@ -3181,7 +3761,7 @@
           fb.vx = -Math.abs(fb.vx) * 0.72;
         }
 
-        if (fb.y >= bucketY) {
+        if (fb.y >= bucketY && fb.vy > 0) {
           const idx = Math.max(
             0,
             Math.min(this.buckets.length - 1, Math.floor((fb.x - playLeft) / (this.metrics.playWidth / this.buckets.length)))
@@ -3192,6 +3772,11 @@
             const base = fb.obstacle === "stone" ? 50 : 35;
             const gain = base * b.mult * (this.feverShots > 0 ? 2 : 1);
             this._addScore(gain);
+            if (this.mode === "stage_clear" && this.gameMode === "stage") {
+              this.savedStageScore = this.score;
+              this._saveInt(STORAGE_KEYS.currentStageScore, this.savedStageScore);
+              if (this.elClearScore) this.elClearScore.textContent = this.score.toLocaleString();
+            }
             this.sound.bucketHit(b.mult);
             this._spawnFloatText(
               b.x + b.w / 2,
@@ -3204,6 +3789,34 @@
             this._spawnPopBurst(fb.x, bucketY, fb.color);
           }
           this.fallingBubbles.splice(i, 1);
+        }
+      }
+
+      for (let i = this.flyingButterflies.length - 1; i >= 0; i--) {
+        const bf = this.flyingButterflies[i];
+        bf.life -= dt;
+        if (bf.life <= 0) {
+          this.flyingButterflies.splice(i, 1);
+          continue;
+        }
+        const elapsed = bf.maxLife - bf.life;
+        bf.y += bf.vy * dt;
+        bf.x = bf.baseX + Math.sin(elapsed * bf.swayFreq + bf.phase) * bf.swayAmp;
+        bf.sparkleCd -= dt;
+        if (bf.sparkleCd <= 0) {
+          bf.sparkleCd = 0.09;
+          this.particles.push({
+            x: bf.x + (Math.random() - 0.5) * 10,
+            y: bf.y + 6,
+            vx: (Math.random() - 0.5) * 35,
+            vy: 18 + Math.random() * 25,
+            gravity: 40,
+            size: 3.4,
+            color: bf.accentCol,
+            isStar: true,
+            life: 0.45,
+            maxLife: 0.45
+          });
         }
       }
 

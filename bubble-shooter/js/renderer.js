@@ -124,7 +124,7 @@
   class BubbleRenderer {
     constructor(canvas) {
       this.canvas = canvas;
-      this.ctx = canvas.getContext("2d", { alpha: false });
+      this.ctx = canvas.getContext("2d", { alpha: false, desynchronized: true }) || canvas.getContext("2d", { alpha: false });
       this.dpr = Math.min(global.devicePixelRatio || 1, 2);
       this.bubbleSkin = "crystal";
       this.sprites = [];
@@ -136,6 +136,8 @@
       this.hexPatternCache = {};
       this._backdropCache = null;
       this._backdropKey = "";
+      this._frameGradCache = {};
+      this._willPopGlow = null;
       this.bokehOrbs = this._createBokehOrbs();
 
       // Preload all 4 offline photorealistic theme backgrounds (relative paths, zero CDN)
@@ -152,6 +154,43 @@
         img.src = t.photo;
         this.bgImages[id] = entry;
       });
+    }
+
+    ensureThemeImage(themeId) {
+      const t = THEMES[themeId];
+      if (!t || !t.photo) return;
+      let entry = this.bgImages[themeId];
+      if (entry && entry.img && !entry.img.src) {
+        entry.ready = false;
+        entry.img.src = t.photo;
+      }
+    }
+
+    releaseUnusedBitmaps(activeThemeId, aggressive) {
+      if (this._backdropCache) {
+        this._backdropCache.width = 0;
+        this._backdropCache.height = 0;
+        this._backdropCache = null;
+        this._backdropKey = "";
+      }
+      if (this._willPopGlow) {
+        this._willPopGlow.width = 0;
+        this._willPopGlow.height = 0;
+        this._willPopGlow = null;
+      }
+      this._frameGradCache = {};
+      this.hexPatternCache = {};
+
+      if (aggressive && this.bgImages) {
+        Object.keys(this.bgImages).forEach((id) => {
+          if (id === activeThemeId) return;
+          const entry = this.bgImages[id];
+          if (entry && entry.img && entry.img.src) {
+            entry.ready = false;
+            entry.img.src = "";
+          }
+        });
+      }
     }
 
     _createBokehOrbs() {
@@ -726,11 +765,92 @@
         this._drawGlossSpecular(c, cx, cy, r);
         this.specialSprites.pearl = { canvas: off, logicalSize };
       }
+
+      // 8. Crystal Butterfly Bubble (Peaceful Rescue Collectible)
+      {
+        const { off, c } = this._makeOffscreen(logicalSize);
+        this._drawDropShadow(c, cx, cy, r);
+
+        // Translucent iridescent glass bubble shell
+        const bg = c.createRadialGradient(cx - r * 0.28, cy - r * 0.32, r * 0.08, cx, cy, r);
+        bg.addColorStop(0.0, "rgba(255, 255, 255, 0.92)");
+        bg.addColorStop(0.45, "rgba(244, 114, 182, 0.34)");
+        bg.addColorStop(0.82, "rgba(56, 189, 248, 0.42)");
+        bg.addColorStop(1.0, "rgba(168, 85, 247, 0.68)");
+        c.beginPath();
+        c.arc(cx, cy, r, 0, Math.PI * 2);
+        c.fillStyle = bg;
+        c.fill();
+
+        // Painted butterfly inside the crystal bubble
+        this._paintButterflyShape(c, cx, cy + r * 0.04, r * 0.62, 1.0, "#f43f5e", "#fbbf24");
+
+        // Outer crystal rim
+        c.beginPath();
+        c.arc(cx, cy, r * 0.94, 0, Math.PI * 2);
+        c.strokeStyle = "rgba(255, 255, 255, 0.86)";
+        c.lineWidth = 1.8;
+        c.stroke();
+
+        this._drawGlossSpecular(c, cx, cy, r);
+        this.specialSprites.butterfly = { canvas: off, logicalSize };
+      }
+    }
+
+    _paintButterflyShape(c, cx, cy, size, wingSpread, primaryCol, accentCol) {
+      c.save();
+      c.translate(cx, cy);
+      const ws = Math.max(0.24, wingSpread);
+
+      // Upper wings
+      [-1, 1].forEach((dir) => {
+        c.save();
+        c.scale(dir * ws, 1);
+        const wg = c.createLinearGradient(0, -size, size, size * 0.4);
+        wg.addColorStop(0, "#ffffff");
+        wg.addColorStop(0.35, accentCol);
+        wg.addColorStop(1, primaryCol);
+        c.fillStyle = wg;
+        c.beginPath();
+        c.moveTo(0, -size * 0.1);
+        c.bezierCurveTo(size * 0.55, -size * 1.05, size * 1.25, -size * 0.55, size * 0.82, size * 0.08);
+        c.bezierCurveTo(size * 0.55, size * 0.25, size * 0.2, size * 0.15, 0, size * 0.05);
+        c.closePath();
+        c.fill();
+        c.strokeStyle = "rgba(255,255,255,0.75)";
+        c.lineWidth = 0.9;
+        c.stroke();
+
+        // Lower wings
+        c.fillStyle = primaryCol;
+        c.beginPath();
+        c.moveTo(0, size * 0.05);
+        c.bezierCurveTo(size * 0.78, size * 0.12, size * 0.88, size * 0.82, size * 0.34, size * 0.76);
+        c.bezierCurveTo(size * 0.14, size * 0.72, 0.04, size * 0.38, 0, size * 0.22);
+        c.closePath();
+        c.fill();
+        c.restore();
+      });
+
+      // Delicate body
+      c.fillStyle = "#451a03";
+      c.beginPath();
+      c.ellipse(0, size * 0.08, Math.max(1.2, size * 0.11), size * 0.48, 0, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
     }
 
     drawBubble(colorId, x, y, scale, alpha, special, obstacle, bonus, specialTile) {
       const ctx = this.ctx;
-      const spriteKey = special || (specialTile === "pearl" ? "pearl" : specialTile === "rainbow" ? "rainbow" : null);
+      const spriteKey = special || (
+        specialTile === "pearl"
+          ? "pearl"
+          : specialTile === "butterfly"
+            ? "butterfly"
+            : specialTile === "rainbow"
+              ? "rainbow"
+              : null
+      );
       const sp = spriteKey
         ? this.specialSprites[spriteKey]
         : obstacle === "stone"
@@ -842,7 +962,7 @@
       const { width, height, playLeft, playRight, playTop, playWidth, launcherY, radius } = metrics;
       const bgEntry = this.bgImages[theme.id];
       const bgReady = !!(bgEntry && bgEntry.ready && bgEntry.img.naturalWidth > 0);
-      const key = `${theme.id}|${width}|${height}|${this.dpr}|${bgReady ? 1 : 0}|${Math.round(launcherY)}`;
+      const key = `${theme.id}|${width}|${height}|${Math.round(playWidth)}|${this.dpr}|${bgReady ? 1 : 0}|${Math.round(launcherY)}`;
       if (this._backdropCache && this._backdropKey === key) return this._backdropCache;
 
       const off = this._backdropCache || document.createElement("canvas");
@@ -857,6 +977,18 @@
       bgGrad.addColorStop(1, theme.bgBot);
       c.fillStyle = bgGrad;
       c.fillRect(0, 0, width, height);
+
+      if (bgReady && playLeft > 2) {
+        const iw = bgEntry.img.naturalWidth;
+        const ih = bgEntry.img.naturalHeight;
+        const outerScale = Math.max(width / iw, height / ih);
+        const ow = iw * outerScale;
+        const oh = ih * outerScale;
+        c.save();
+        c.globalAlpha = 0.42;
+        c.drawImage(bgEntry.img, (width - ow) * 0.5, (height - oh) * 0.5, ow, oh);
+        c.restore();
+      }
 
       c.save();
       const fieldGrad = c.createLinearGradient(0, playTop, 0, height);
@@ -937,7 +1069,25 @@
       }
       ctx.restore();
 
-      // Fever x2 golden perimeter aura
+      // Fever x2 golden perimeter aura & Luxury Star-Unlocked Frame
+      this._drawLuxuryFrame(ctx, state, nowSec);
+
+      if (state.auroraFlash > 0) {
+        ctx.save();
+        const aAlpha = Math.min(0.62, state.auroraFlash * 0.55);
+        const aCol = state.auroraColor || "rgba(251, 191, 36, 1)";
+        const topGlow = ctx.createLinearGradient(0, playTop, 0, playTop + 110);
+        topGlow.addColorStop(0, aCol.replace(/[\d.]+\)$/, `${(aAlpha * 0.48).toFixed(2)})`));
+        topGlow.addColorStop(1, "rgba(255, 255, 255, 0)");
+        ctx.fillStyle = topGlow;
+        ctx.fillRect(playLeft, playTop, playWidth, 110);
+
+        ctx.strokeStyle = aCol.replace(/[\d.]+\)$/, `${aAlpha.toFixed(2)})`);
+        ctx.lineWidth = 4.5;
+        ctx.strokeRect(playLeft + 2, playTop + 2, playWidth - 4, height - playTop - 4);
+        ctx.restore();
+      }
+
       if (state.feverShots > 0) {
         ctx.save();
         const pulse = 0.55 + 0.45 * Math.sin(nowSec * 9);
@@ -1011,8 +1161,9 @@
       // 9. 3D Sculpted Launcher Turret, SWAP & Power-Up Orbs
       this._drawLauncher(ctx, state, theme, nowSec);
 
-      // 10. Lightning beams, pop rings & starburst particles
+      // 10. Lightning beams, pop rings, starburst particles & freed fluttering butterflies
       this._drawEffects(ctx, state);
+      this._drawFlyingButterflies(ctx, state, nowSec);
 
       // 11. Floating score popups & combo/fever callouts
       this._drawFloatTexts(ctx, state);
@@ -1306,42 +1457,90 @@
 
       if (dots.length > 0) {
         // Batched outer luminous halo (1 draw call instead of ~55)
-        ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
+        ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
         ctx.beginPath();
         for (let i = 0; i < dots.length; i++) {
           const d = dots[i];
-          const hr = d.pr + 2.2;
+          const hr = d.pr + (state.feverShots > 0 ? 2.8 : 2.2);
           ctx.moveTo(d.x + hr, d.y);
           ctx.arc(d.x, d.y, hr, 0, Math.PI * 2);
         }
         ctx.fill();
 
-        // Batched color-matched inner core (1 draw call)
-        ctx.fillStyle = dotColor;
-        ctx.beginPath();
-        for (let i = 0; i < dots.length; i++) {
-          const d = dots[i];
-          ctx.moveTo(d.x + d.pr, d.y);
-          ctx.arc(d.x, d.y, d.pr, 0, Math.PI * 2);
+        if (state.feverShots > 0) {
+          // Fever Rainbow Prism Beam: shimmering spectrum dots
+          for (let i = 0; i < dots.length; i++) {
+            const d = dots[i];
+            const hue = Math.round((nowSec * 220 + i * 26) % 360);
+            ctx.fillStyle = `hsl(${hue}, 96%, 62%)`;
+            ctx.beginPath();
+            ctx.arc(d.x, d.y, d.pr + 0.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          // Batched color-matched inner core (1 draw call)
+          ctx.fillStyle = dotColor;
+          ctx.beginPath();
+          for (let i = 0; i < dots.length; i++) {
+            const d = dots[i];
+            ctx.moveTo(d.x + d.pr, d.y);
+            ctx.arc(d.x, d.y, d.pr, 0, Math.PI * 2);
+          }
+          ctx.fill();
         }
-        ctx.fill();
       }
 
-      // Translucent 3D Ghost Bubble Preview at exact target slot
+      // Translucent 3D Ghost Bubble Preview + Smart Pop-Highlight Glow Ring at exact target slot
       if (state.trajectory.targetCell && activeSpecial !== "fireball") {
         const targetPos = state.cellToXY(state.trajectory.targetCell.r, state.trajectory.targetCell.c);
-        const pulse = 0.95 + 0.05 * Math.sin(nowSec * 9);
+        const willPop = !!state.trajectory.willPop;
+        const pulse = 0.95 + (willPop ? 0.08 : 0.04) * Math.sin(nowSec * (willPop ? 12 : 8));
 
-        this.drawBubble(previewColor, targetPos.x, targetPos.y, 0.96 * pulse, 0.36, activeSpecial);
+        if (willPop) {
+          // Radiant outer match-confirmation aura (cached offscreen sprite, zero per-frame gradient alloc)
+          if (!this._willPopGlow) {
+            const gs = 64;
+            const { off, c } = this._makeOffscreen(gs);
+            const aura = c.createRadialGradient(gs / 2, gs / 2, 6, gs / 2, gs / 2, gs / 2);
+            aura.addColorStop(0, "rgba(254, 240, 138, 0.56)");
+            aura.addColorStop(0.55, "rgba(52, 211, 153, 0.34)");
+            aura.addColorStop(1, "rgba(52, 211, 153, 0)");
+            c.fillStyle = aura;
+            c.fillRect(0, 0, gs, gs);
+            this._willPopGlow = off;
+          }
+          const glowSize = radius * 3.24 * pulse;
+          ctx.drawImage(this._willPopGlow, targetPos.x - glowSize * 0.5, targetPos.y - glowSize * 0.5, glowSize, glowSize);
+        }
 
-        ctx.globalAlpha = 0.90;
-        ctx.strokeStyle = dotColor;
-        ctx.lineWidth = 2.2;
-        ctx.setLineDash([5, 4]);
+        this.drawBubble(previewColor, targetPos.x, targetPos.y, 0.96 * pulse, willPop ? 0.56 : 0.36, activeSpecial);
+
+        ctx.globalAlpha = willPop ? 0.98 : 0.86;
+        ctx.strokeStyle = willPop ? "#fde047" : dotColor;
+        ctx.lineWidth = willPop ? 2.8 : 2.1;
+        if (!willPop) {
+          ctx.setLineDash([5, 4]);
+        }
         ctx.beginPath();
-        ctx.arc(targetPos.x, targetPos.y, radius * 0.94 * pulse, 0, Math.PI * 2);
+        ctx.arc(targetPos.x, targetPos.y, radius * (willPop ? 1.02 : 0.94) * pulse, 0, Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
+
+        if (willPop) {
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.arc(targetPos.x, targetPos.y, radius * 1.16 * pulse, 0, Math.PI * 2);
+          ctx.stroke();
+          this._drawFourPointStar(
+            ctx,
+            targetPos.x + radius * 0.72,
+            targetPos.y - radius * 0.72,
+            radius * 0.38 * pulse,
+            "#fef08a",
+            0.95
+          );
+        }
       }
       ctx.restore();
     }
@@ -1422,12 +1621,40 @@
       ctx.lineWidth = 2.2;
       ctx.stroke();
 
-      // Inner recessed socket ring
+      // Inner recessed socket ring (tinted by Luxury Frame tier!)
+      const frameId = state.luxuryFrame || "classic";
+      const socketStroke = frameId === "diamond"
+        ? "rgba(186, 230, 253, 0.72)"
+        : frameId === "rosegold"
+          ? "rgba(253, 186, 174, 0.68)"
+          : frameId === "pearl"
+            ? "rgba(254, 243, 199, 0.64)"
+            : (theme.dark ? "rgba(255,255,255,0.14)" : "rgba(110, 130, 180, 0.22)");
       ctx.beginPath();
       ctx.arc(launcherX, launcherY, radius * 1.12, 0, Math.PI * 2);
-      ctx.strokeStyle = theme.dark ? "rgba(255,255,255,0.14)" : "rgba(110, 130, 180, 0.22)";
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = socketStroke;
+      ctx.lineWidth = frameId === "classic" ? 1.5 : 2.3;
       ctx.stroke();
+
+      // Fever x2 counter-rotating golden orbital rings & star sparkles around turret
+      if (state.feverShots > 0) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(253, 224, 71, 0.88)";
+        ctx.lineWidth = 2.1;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.arc(launcherX, launcherY, ringR + 6, nowSec * 3.2, nowSec * 3.2 + Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        for (let k = 0; k < 3; k++) {
+          const ang = nowSec * 3.6 + (k * Math.PI * 2) / 3;
+          const sx = launcherX + Math.cos(ang) * (ringR + 6);
+          const sy = launcherY + Math.sin(ang) * (ringR + 6);
+          this._drawFourPointStar(ctx, sx, sy, 4.6, "#fef08a", 0.94);
+        }
+        ctx.restore();
+      }
 
       // Fever / Combo Charge Arc
       const chargeFrac = Math.min(1, state.comboStreak / 5);
@@ -1558,6 +1785,57 @@
       ctx.restore();
     }
 
+    _drawLuxuryFrame(ctx, state, nowSec) {
+      const tier = state.luxuryFrame || "classic";
+      if (tier === "classic") return;
+      const { playLeft, playRight, playTop, playWidth, height } = state.metrics;
+      const h = height - playTop;
+
+      ctx.save();
+      let c1 = "#fef3c7";
+      let c2 = "#e2e8f0";
+      let glow = "rgba(255, 255, 255, 0.35)";
+      if (tier === "rosegold") {
+        c1 = "#fecdd3";
+        c2 = "#fb923c";
+        glow = "rgba(251, 146, 60, 0.36)";
+      } else if (tier === "diamond") {
+        c1 = "#e0f2fe";
+        c2 = "#818cf8";
+        glow = "rgba(125, 211, 252, 0.45)";
+      }
+
+      const fKey = `${tier}|${Math.round(playLeft)}|${Math.round(playTop)}|${Math.round(playRight)}|${height}`;
+      let railGrad = this._frameGradCache[fKey];
+      if (!railGrad) {
+        railGrad = ctx.createLinearGradient(playLeft, playTop, playRight, height);
+        railGrad.addColorStop(0, c1);
+        railGrad.addColorStop(0.5, c2);
+        railGrad.addColorStop(1, c1);
+        this._frameGradCache[fKey] = railGrad;
+      }
+
+      ctx.strokeStyle = glow;
+      ctx.lineWidth = 5;
+      ctx.strokeRect(playLeft + 1.5, playTop + 1.5, playWidth - 3, h - 3);
+
+      ctx.strokeStyle = railGrad;
+      ctx.lineWidth = 2.2;
+      ctx.strokeRect(playLeft + 1.5, playTop + 1.5, playWidth - 3, h - 3);
+
+      // Corner jewel glints (Royal Diamond adds travelling sparkle!)
+      const glintAlpha = 0.55 + 0.45 * Math.sin(nowSec * 3.4);
+      const starR = tier === "diamond" ? 6.5 : 4.8;
+      this._drawFourPointStar(ctx, playLeft + 5, playTop + 5, starR, "#ffffff", glintAlpha);
+      this._drawFourPointStar(ctx, playRight - 5, playTop + 5, starR, "#ffffff", 1.1 - glintAlpha * 0.5);
+      if (tier === "diamond") {
+        const travelY = playTop + 16 + ((nowSec * 48) % Math.max(40, h - 32));
+        this._drawFourPointStar(ctx, playLeft + 2, travelY, 5.2, "#bae6fd", 0.9);
+        this._drawFourPointStar(ctx, playRight - 2, height - (travelY - playTop), 5.2, "#e0e7ff", 0.9);
+      }
+      ctx.restore();
+    }
+
     _drawFeverPill(ctx, state, nowSec) {
       const { launcherX, playTop } = state.metrics;
       const pulse = 1 + 0.04 * Math.sin(nowSec * 10);
@@ -1638,6 +1916,31 @@
         }
         ctx.restore();
       }
+    }
+
+    _drawFlyingButterflies(ctx, state, nowSec) {
+      const list = state.flyingButterflies;
+      if (!list || list.length === 0) return;
+      ctx.save();
+      for (let i = 0; i < list.length; i++) {
+        const bf = list[i];
+        const frac = Math.max(0, Math.min(1, bf.life / bf.maxLife));
+        const alpha = frac < 0.25 ? frac / 0.25 : 1;
+        const flap = 0.24 + 0.76 * Math.abs(Math.sin(nowSec * 19 + bf.phase));
+        ctx.globalAlpha = alpha;
+
+        // Soft golden glow trail behind rising butterfly
+        const g = ctx.createRadialGradient(bf.x, bf.y, 1, bf.x, bf.y, bf.size * 1.5);
+        g.addColorStop(0, "rgba(254, 240, 138, 0.55)");
+        g.addColorStop(1, "rgba(244, 114, 182, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(bf.x, bf.y, bf.size * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        this._paintButterflyShape(ctx, bf.x, bf.y, bf.size, flap, bf.primaryCol, bf.accentCol);
+      }
+      ctx.restore();
     }
 
     _drawFloatTexts(ctx, state) {

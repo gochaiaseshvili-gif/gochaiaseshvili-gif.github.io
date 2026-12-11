@@ -16,7 +16,7 @@
   --accent-gold: #f59e0b;
   --accent-emerald: #10b981;
   --shadow-pill: 0 4px 14px rgba(5, 22, 38, 0.28);
-  --ad-banner-reserve: 60px;
+  --ad-banner-reserve: 6px;
   --top-safe-extra: 6px;
 }
 
@@ -504,7 +504,7 @@ body {
 
 @media (min-height: 820px) and (min-width: 600px) {
   :root {
-    --ad-banner-reserve: 44px;
+    --ad-banner-reserve: 6px;
   }
 }
 
@@ -520,9 +520,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 18px;
-  background: rgba(20, 28, 48, 0.42);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
+  background: rgba(12, 20, 38, 0.58);
 }
 
 .overlay.hidden {
@@ -1033,15 +1031,40 @@ body {
 .gift-btn {
   width: 100%;
   margin-bottom: 8px;
-  border: none;
-  border-radius: 14px;
-  padding: 12px 14px;
+  border: 1.5px solid rgba(254, 240, 138, 0.72);
+  border-radius: 15px;
+  padding: 11px 14px;
   font-size: 13.5px;
   font-weight: 900;
   color: #ffffff;
-  background: linear-gradient(180deg, #fbbf24 0%, #ea580c 100%);
-  box-shadow: 0 6px 18px rgba(234, 88, 12, 0.36);
+  background: linear-gradient(135deg, #f59e0b 0%, #ec4899 52%, #a855f7 100%);
+  box-shadow: 0 6px 20px rgba(236, 72, 153, 0.38);
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.gift-shell-btn:not(:disabled) {
+  animation: shellPulse 1.6s ease-in-out infinite;
+}
+
+.gift-shell-btn.is-opened {
+  animation: none;
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  border-color: rgba(167, 243, 208, 0.75);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.30);
+}
+
+.gift-shell-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+@keyframes shellPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 6px 20px rgba(236, 72, 153, 0.36); }
+  50% { transform: scale(1.03); box-shadow: 0 8px 26px rgba(251, 191, 36, 0.56); }
 }
 
 .timer-auto-btn {
@@ -1166,7 +1189,7 @@ body {
 
 @media (orientation: portrait) and (max-height: 660px) {
   :root {
-    --ad-banner-reserve: 50px;
+    --ad-banner-reserve: 4px;
     --top-safe-extra: 2px;
   }
   .hud {
@@ -1279,6 +1302,133 @@ body {
   .logo-bubbles {
     display: none;
   }
+}
+
+.round-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 7px 9px;
+  border-radius: 13px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.36);
+}
+
+.round-picker-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.round-picker-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.world-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #bae6fd;
+  letter-spacing: 0.2px;
+}
+
+.luxury-frame-pill {
+  font-size: 10px;
+  font-weight: 800;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  border-radius: 999px;
+  padding: 1px 8px;
+  margin-top: 2px;
+}
+
+.round-picker-label {
+  min-width: 104px;
+  text-align: center;
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: 0.3px;
+}
+
+.star-road {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.star-node {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 3px 2px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.40);
+  color: #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+}
+
+.star-node.is-current {
+  border-color: rgba(251, 191, 36, 0.88);
+  background: rgba(245, 158, 11, 0.24);
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.28);
+}
+
+.star-node.is-locked {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.star-node-num {
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.star-node-stars {
+  font-size: 9.5px;
+  line-height: 1;
+  color: #fbbf24;
+  letter-spacing: 0.5px;
+}
+
+.round-step-btn {
+  width: 30px;
+  height: 28px;
+  border: 1px solid rgba(125, 211, 252, 0.42);
+  border-radius: 8px;
+  background: rgba(14, 165, 233, 0.25);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.round-step-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.local-privacy-note {
+  margin: -4px 0 12px;
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(226, 232, 240, 0.78);
 }
 
 .hidden {

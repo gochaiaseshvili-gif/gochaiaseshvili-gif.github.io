@@ -6,12 +6,27 @@
   "use strict";
 
   const STORAGE_MUTE_KEY = "com.iasegstudio.bubbleshooter.muted";
+  const STORAGE_MUSIC_KEY = "com.iasegstudio.bubbleshooter.musicMuted";
   const LEGACY_MUTE_KEY = "bs_muted_v1";
+
+  // Peaceful acoustic harp arpeggio (Cmaj7 -> Fmaj7 -> Am7 -> G6)
+  const HARP_MELODY = [
+    261.63, 329.63, 392.00, 493.88,
+    349.23, 440.00, 523.25, 659.25,
+    440.00, 523.25, 659.25, 587.33,
+    392.00, 493.88, 587.33, 523.25
+  ];
 
   class SoundManager {
     constructor() {
       this.ctx = null;
       this.muted = this._loadMute();
+      this.musicMuted = this._loadMusicMute();
+      this._adSuspended = false;
+      this._gamePaused = false;
+      this._musicMasterGain = null;
+      this._musicTimer = null;
+      this._musicStep = 0;
       this._lastAimTick = 0;
       this._lastBucketHit = 0;
       this._lastWallBounce = 0;
@@ -35,8 +50,30 @@
       }
     }
 
+    _loadMusicMute() {
+      try {
+        const val = global.localStorage.getItem(STORAGE_MUSIC_KEY);
+        if (val !== null) return val === "1";
+        return false;
+      } catch (_e) {
+        return false;
+      }
+    }
+
+    _saveMusicMute() {
+      try {
+        global.localStorage.setItem(STORAGE_MUSIC_KEY, this.musicMuted ? "1" : "0");
+      } catch (_e) {
+        // Ignore
+      }
+    }
+
     isMuted() {
       return this.muted;
+    }
+
+    isMusicMuted() {
+      return this.musicMuted;
     }
 
     toggleMute() {
@@ -49,8 +86,61 @@
       return this.muted;
     }
 
+    toggleMusic() {
+      this.musicMuted = !this.musicMuted;
+      this._saveMusicMute();
+      if (this.musicMuted) {
+        this._stopMusicLoop(true);
+      } else {
+        this.unlock();
+        this._ensureMusicLoop();
+      }
+      return this.musicMuted;
+    }
+
+    setGamePaused(paused) {
+      this._gamePaused = !!paused;
+      if (this._gamePaused) {
+        this._stopMusicLoop(true);
+      } else if (!this.musicMuted && !this._adSuspended) {
+        this._restoreMusicMasterGain();
+        this._ensureMusicLoop();
+      }
+    }
+
+    _getMusicOutput() {
+      if (!this.ctx) return null;
+      if (!this._musicMasterGain) {
+        this._musicMasterGain = this.ctx.createGain();
+        this._musicMasterGain.gain.setValueAtTime(1.0, this.ctx.currentTime || 0);
+        this._musicMasterGain.connect(this.ctx.destination);
+      }
+      return this._musicMasterGain;
+    }
+
+    _silenceMusicMasterGain() {
+      if (!this._musicMasterGain || !this.ctx) return;
+      try {
+        const now = this.ctx.currentTime || 0;
+        const g = this._musicMasterGain.gain;
+        if (typeof g.cancelScheduledValues === "function") g.cancelScheduledValues(now);
+        g.setValueAtTime(g.value || 1.0, now);
+        g.linearRampToValueAtTime(0.0001, now + 0.035);
+      } catch (_e) {}
+    }
+
+    _restoreMusicMasterGain() {
+      if (!this._musicMasterGain || !this.ctx) return;
+      try {
+        const now = this.ctx.currentTime || 0;
+        const g = this._musicMasterGain.gain;
+        if (typeof g.cancelScheduledValues === "function") g.cancelScheduledValues(now);
+        g.setValueAtTime(1.0, now);
+      } catch (_e) {}
+    }
+
     unlock() {
-      if (this.muted) return;
+      if ((this.muted && this.musicMuted) || this._adSuspended) return;
       const AudioCtx = global.AudioContext || global.webkitAudioContext;
       if (!AudioCtx) return;
       if (!this.ctx) {
@@ -59,10 +149,97 @@
       if (this.ctx.state === "suspended") {
         this.ctx.resume().catch(() => {});
       }
+      if (!this.musicMuted && !this._gamePaused) {
+        this._restoreMusicMasterGain();
+        this._ensureMusicLoop();
+      }
+    }
+
+    suspend(forFullscreenAd) {
+      if (forFullscreenAd) {
+        this._adSuspended = true;
+      }
+      this._stopMusicLoop(true);
+      if (this.ctx && this.ctx.state === "running") {
+        this.ctx.suspend().catch(() => {});
+      }
+    }
+
+    resume(fromFullscreenAd) {
+      if (fromFullscreenAd) {
+        this._adSuspended = false;
+      }
+      if ((this.muted && this.musicMuted) || this._adSuspended) return;
+      if (this.ctx && this.ctx.state === "suspended") {
+        this.ctx.resume().catch(() => {});
+      }
+      if (!this.musicMuted && !this._gamePaused) {
+        this._restoreMusicMasterGain();
+        this._ensureMusicLoop();
+      }
+    }
+
+    _ensureMusicLoop() {
+      if (this._musicTimer || this.musicMuted || this._gamePaused || this._adSuspended) return;
+      if (typeof global.setInterval !== "function") return;
+      this._restoreMusicMasterGain();
+      this._musicTimer = global.setInterval(() => {
+        this._playHarpStep();
+      }, 720);
+    }
+
+    _stopMusicLoop(silenceImmediate) {
+      if (this._musicTimer) {
+        if (typeof global.clearInterval === "function") {
+          global.clearInterval(this._musicTimer);
+        }
+        this._musicTimer = null;
+      }
+      if (silenceImmediate) {
+        this._silenceMusicMasterGain();
+      }
+    }
+
+    _playHarpStep() {
+      if (this.musicMuted || this._gamePaused || this._adSuspended || !this.ctx || this.ctx.state !== "running") return;
+      const out = this._getMusicOutput();
+      if (!out) return;
+      const freq = HARP_MELODY[this._musicStep % HARP_MELODY.length];
+      this._musicStep = (this._musicStep + 1) % HARP_MELODY.length;
+
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const dur = 1.32;
+
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc1.type = "sine";
+      osc1.frequency.setValueAtTime(freq, now);
+      osc2.type = "triangle";
+      osc2.frequency.setValueAtTime(freq * 2, now);
+
+      const g2 = ctx.createGain();
+      g2.gain.setValueAtTime(0.22, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.030, now + 0.035);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      osc1.connect(gain);
+      osc2.connect(g2);
+      g2.connect(gain);
+      gain.connect(out);
+
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + dur + 0.02);
+      osc2.stop(now + dur + 0.02);
     }
 
     _ready() {
-      if (this.muted) return false;
+      if (this.muted || this._adSuspended) return false;
       if (!this.ctx) this.unlock();
       return !!(this.ctx && this.ctx.state === "running");
     }
@@ -174,6 +351,12 @@
     pearlFree() {
       [783.99, 987.77, 1174.66, 1567.98].forEach((f, idx) => {
         this._playTone({ type: "triangle", freqStart: f, freqEnd: f * 1.04, duration: 0.14, delay: idx * 0.045, volume: 0.13 });
+      });
+    }
+
+    butterflyFree() {
+      [880.0, 1174.66, 1396.91, 1760.0].forEach((f, idx) => {
+        this._playTone({ type: "sine", freqStart: f, freqEnd: f * 1.06, duration: 0.15, delay: idx * 0.042, volume: 0.12 });
       });
     }
 
