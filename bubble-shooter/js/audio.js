@@ -6,7 +6,7 @@
   "use strict";
 
   const STORAGE_MUTE_KEY = "com.iasegstudio.bubbleshooter.muted";
-  const STORAGE_MUSIC_KEY = "com.iasegstudio.bubbleshooter.musicMuted";
+  const STORAGE_MUSIC_KEY = "com.iasegstudio.bubbleshooter.musicMuted.v2";
   const LEGACY_MUTE_KEY = "bs_muted_v1";
 
   // Peaceful acoustic harp arpeggio (Cmaj7 -> Fmaj7 -> Am7 -> G6)
@@ -54,9 +54,9 @@
       try {
         const val = global.localStorage.getItem(STORAGE_MUSIC_KEY);
         if (val !== null) return val === "1";
-        return false;
+        return true;
       } catch (_e) {
-        return false;
+        return true;
       }
     }
 

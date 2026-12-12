@@ -104,8 +104,8 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding-left: max(6px, env(safe-area-inset-left));
-  padding-right: max(6px, env(safe-area-inset-right));
+  padding-left: max(4px, env(safe-area-inset-left));
+  padding-right: max(4px, env(safe-area-inset-right));
 }
 
 .safe-top-spacer {
@@ -124,8 +124,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding: 4px 2px 6px;
+  gap: 5px;
+  padding: 2px 2px 4px;
 }
 
 .hud-diff-bar,
@@ -141,6 +141,10 @@ body {
   background: var(--surface-pill);
   border: 1px solid var(--border-soft);
   box-shadow: var(--shadow-pill);
+}
+
+.hud-skin-bar--modal {
+  margin-bottom: 10px;
 }
 
 .hud-diff-btn,
@@ -220,8 +224,8 @@ body {
   min-width: 0;
   background: var(--surface-pill);
   border: 1px solid var(--border-soft);
-  border-radius: 13px;
-  padding: 5px 6px;
+  border-radius: 11px;
+  padding: 3px 5px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -236,15 +240,15 @@ body {
 }
 
 .stat-label {
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 800;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.07em;
   color: var(--text-secondary);
-  line-height: 1.1;
+  line-height: 1.05;
 }
 
 .stat-value {
-  font-size: 15.5px;
+  font-size: 13.5px;
   font-weight: 900;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
@@ -369,12 +373,12 @@ body {
 
 .timer-readout {
   flex: 0 0 auto;
-  padding: 4px 10px;
+  padding: 4px 7px;
   border-radius: 10px;
   background: linear-gradient(180deg, #f43f5e, #be123c);
   border: 1.4px solid rgba(255, 255, 255, 0.85);
   box-shadow: 0 3px 8px rgba(190, 18, 60, 0.36);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   color: #ffffff;
@@ -435,14 +439,28 @@ body {
 
 .hud-stars {
   flex: 0 0 auto;
-  padding: 3px 8px;
-  border-radius: 10px;
+  padding: 3px 6px;
+  border-radius: 9px;
   background: var(--surface-pill);
   border: 1px solid var(--border-soft);
-  font-size: 12.5px;
-  letter-spacing: 1px;
+  font-size: 11px;
+  letter-spacing: 0.5px;
   color: rgba(255, 255, 255, 0.42);
   white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  #lbl-btn-theme {
+    display: none;
+  }
+  .theme-hud-btn {
+    width: 33px;
+    padding: 0;
+    justify-content: center;
+  }
+  .hud-stars {
+    display: none;
+  }
 }
 
 .hud-stars.has-stars {

@@ -1194,7 +1194,7 @@
       const maxRadiusByHeight = isCompactH
         ? Math.max(7, (height - 16) / 27.9)
         : Math.max(8, (height - 27) / 28.7);
-      const maxPlayWidth = Math.min(availWidth - 8, maxRadiusByHeight * 2 * COLS);
+      const maxPlayWidth = Math.min(availWidth - 4, maxRadiusByHeight * 2 * COLS);
       const playWidth = Math.max(154, maxPlayWidth);
 
       let width = availWidth;
@@ -3855,11 +3855,17 @@
     }
 
     _loop(nowMs) {
-      const dt = Math.min(0.05, Math.max(0.001, (nowMs - this._lastFrameTime) / 1000));
-      this._lastFrameTime = nowMs;
-      this._update(dt);
-      this.renderer.render(this, nowMs / 1000);
       requestAnimationFrame(this._loop);
+      try {
+        const dt = Math.min(0.05, Math.max(0.001, (nowMs - this._lastFrameTime) / 1000));
+        this._lastFrameTime = nowMs;
+        this._update(dt);
+        this.renderer.render(this, nowMs / 1000);
+      } catch (err) {
+        if (typeof console !== "undefined" && console.error) {
+          console.error("Game loop frame error:", err);
+        }
+      }
     }
   }
 

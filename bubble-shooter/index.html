@@ -30,6 +30,9 @@
           <span id="hud-round-label" class="stat-label">ROUND</span>
           <span id="hud-round" class="stat-value">1</span>
         </div>
+        <div id="hud-timer-pill" class="timer-readout">⏱ 1:00</div>
+        <div id="hud-goal-pill" class="goal-pill hidden">🦪 0/3</div>
+        <div id="hud-stars" class="hud-stars" aria-label="Round Stars">☆☆☆</div>
       </div>
 
       <div class="hud-actions">
@@ -66,21 +69,6 @@
       <button class="hud-diff-btn is-active" type="button" data-diff="medium" aria-checked="true">Medium</button>
       <button class="hud-diff-btn" type="button" data-diff="hard" aria-checked="false">Hard</button>
     </nav>
-
-    <!-- Always-Visible Bubble Style Bar (Crystal / Fruits / Flowers) -->
-    <nav class="hud-skin-bar" role="radiogroup" aria-label="Bubble Style">
-      <button class="skin-btn is-active" type="button" data-skin="crystal" aria-checked="true">💎 Crystals</button>
-      <button class="skin-btn" type="button" data-skin="fruits" aria-checked="false">🍓 Fruits</button>
-      <button class="skin-btn" type="button" data-skin="flowers" aria-checked="false">🌸 Flowers</button>
-    </nav>
-
-    <!-- Custom Timer, Goal & Star Strip -->
-    <div class="hud-timer-strip" aria-label="Timer and Goal Controls">
-      <div id="hud-timer-pill" class="timer-readout">⏱ 1:00</div>
-      <button id="btn-choose-time" class="choose-time-btn" type="button">⏱ Choose your game time</button>
-      <div id="hud-goal-pill" class="goal-pill hidden">🦪 0/3</div>
-      <div id="hud-stars" class="hud-stars" aria-label="Round Stars">☆☆☆</div>
-    </div>
 
     <!-- Main Playfield Stage -->
     <main id="stage-wrap" class="stage-wrap">
@@ -180,6 +168,11 @@
           <div class="modal-card modal-card--compact">
             <h2 id="themes-title" class="modal-title modal-title--sm">Board Themes</h2>
             <p id="themes-sub" class="modal-subtitle">Unlock new atmospheres as you clear rounds &amp; score higher!</p>
+            <nav class="hud-skin-bar hud-skin-bar--modal" role="radiogroup" aria-label="Bubble Style">
+              <button class="skin-btn is-active" type="button" data-skin="crystal" aria-checked="true">💎 Crystals</button>
+              <button class="skin-btn" type="button" data-skin="fruits" aria-checked="false">🍓 Fruits</button>
+              <button class="skin-btn" type="button" data-skin="flowers" aria-checked="false">🌸 Flowers</button>
+            </nav>
             <div id="theme-grid" class="theme-grid"></div>
             <button id="btn-close-themes" class="primary-btn" type="button">DONE</button>
           </div>
@@ -288,6 +281,7 @@
                 <span id="lbl-sound-state">Sound: ON</span>
               </button>
               <button id="btn-music" class="settings-row-btn" type="button" aria-label="Toggle Music">🎵 Music: ON</button>
+              <button id="btn-choose-time" class="settings-row-btn" type="button">⏱ Choose your game time</button>
               <button id="btn-lang" class="settings-row-btn" type="button">🌐 Language</button>
               <button id="btn-restart" class="settings-row-btn" type="button">↻ Restart Round</button>
               <button id="btn-ad-privacy" class="settings-row-btn hidden" type="button">🛡️ Ad Privacy Settings</button>

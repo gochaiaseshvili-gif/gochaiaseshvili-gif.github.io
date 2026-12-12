@@ -124,7 +124,7 @@
   class BubbleRenderer {
     constructor(canvas) {
       this.canvas = canvas;
-      this.ctx = canvas.getContext("2d", { alpha: false, desynchronized: true }) || canvas.getContext("2d", { alpha: false });
+      this.ctx = canvas.getContext("2d", { alpha: false }) || canvas.getContext("2d");
       this.dpr = Math.min(global.devicePixelRatio || 1, 2);
       this.bubbleSkin = "crystal";
       this.sprites = [];
@@ -851,24 +851,40 @@
               ? "rainbow"
               : null
       );
+      if (this.sprites.length === 0 && this.cachedRadius > 0) {
+        this._buildSprites(this.cachedRadius);
+      }
       const sp = spriteKey
         ? this.specialSprites[spriteKey]
         : obstacle === "stone"
           ? this.specialSprites.stone
           : this.sprites[colorId];
-      if (!sp) return;
 
       const s = scale || 1;
-      const size = sp.logicalSize * s;
-      const half = size / 2;
+      const r = Math.max(4, this.cachedRadius * s);
 
       ctx.save();
       if (alpha !== undefined && alpha < 1) {
         ctx.globalAlpha = Math.max(0, alpha);
       }
-      ctx.drawImage(sp.canvas, x - half, y - half, size, size);
-
-      const r = this.cachedRadius * s;
+      if (sp && sp.canvas && sp.canvas.width > 0 && sp.canvas.height > 0) {
+        const size = sp.logicalSize * s;
+        const half = size / 2;
+        ctx.drawImage(sp.canvas, x - half, y - half, size, size);
+      } else {
+        const pal = BUBBLE_PALETTE[colorId] || BUBBLE_PALETTE[0];
+        ctx.beginPath();
+        ctx.arc(x, y, r * 0.94, 0, Math.PI * 2);
+        ctx.fillStyle = pal ? pal.mid : "#ef4444";
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = pal ? pal.rim : "rgba(255,255,255,0.8)";
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x - r * 0.28, y - r * 0.28, r * 0.24, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255,255,255,0.65)";
+        ctx.fill();
+      }
 
       // Frosted Ice crystalline shell
       if (obstacle === "ice") {
@@ -1047,7 +1063,12 @@
 
       // 1. Blit pre-rendered static scenic backdrop (60 FPS Android WebView fast path)
       const backdrop = this._ensureBackdropCache(theme, state.metrics);
-      ctx.drawImage(backdrop, 0, 0, width, height);
+      if (backdrop && backdrop.width > 0 && backdrop.height > 0) {
+        ctx.drawImage(backdrop, 0, 0, width, height);
+      } else {
+        ctx.fillStyle = theme.bgMid || "#0a4c78";
+        ctx.fillRect(0, 0, width, height);
+      }
 
       // Ambient animated overlay + drifting luminous bokeh clipped to playfield
       ctx.save();
