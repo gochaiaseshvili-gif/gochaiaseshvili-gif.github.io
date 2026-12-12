@@ -213,7 +213,13 @@
 
         btn.addEventListener("pointerup", release);
         btn.addEventListener("pointercancel", release);
+        btn.addEventListener("contextmenu", (e) => e.preventDefault());
       };
+
+      const touchBar = document.querySelector(".touch-controls");
+      if (touchBar) {
+        touchBar.addEventListener("contextmenu", (e) => e.preventDefault());
+      }
 
       bindBtn("btn-left", "left");
       bindBtn("btn-right", "right");

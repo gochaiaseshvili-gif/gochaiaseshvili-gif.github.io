@@ -460,20 +460,20 @@ html, body {
 }
 
 .dir-btn {
-  width: 64px;
-  height: 58px;
-  font-size: 22px;
+  width: 84px;
+  height: 70px;
+  font-size: 28px;
   background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
-  box-shadow: 0 4px 0 #0f172a;
+  box-shadow: 0 5px 0 #0f172a;
 }
 
 .jump-btn {
-  width: 104px;
-  height: 58px;
-  font-size: 16px;
-  letter-spacing: 0.6px;
+  width: 136px;
+  height: 70px;
+  font-size: 19px;
+  letter-spacing: 0.8px;
   background: linear-gradient(180deg, #f97316 0%, #ea580c 100%);
-  box-shadow: 0 4px 0 #9a3412;
+  box-shadow: 0 5px 0 #9a3412;
 }
 
 .ctrl-btn.pressed,
