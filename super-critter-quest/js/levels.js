@@ -225,9 +225,10 @@
         { col: 14, row: 12, w: 18, h: 2, kind: "ground" },
         { col: 3, row: 9.5, w: 3, h: 0.75, kind: "wood" },
         { col: 7, row: 7.5, w: 3, h: 0.75, kind: "stone" },
-        // Vault roof
-        { col: 17, row: 7.5, w: 6, h: 1, kind: "stone" },
-        { col: 22, row: 8.5, w: 1, h: 3.5, kind: "stone" },
+        // Vault roof + stepping platform
+        { col: 14.5, row: 10, w: 2, h: 0.75, kind: "wood" },
+        { col: 17, row: 8.5, w: 6, h: 1, kind: "stone" },
+        { col: 22, row: 9.5, w: 1, h: 2.5, kind: "stone" },
         { col: 25, row: 9.5, w: 3, h: 0.75, kind: "wood" },
       ],
       mysteries: [
@@ -238,8 +239,7 @@
         // Vault front wall (smashable when Big)
         { col: 17, row: 11 },
         { col: 17, row: 10 },
-        { col: 17, row: 9 },
-        { col: 17, row: 8.5 },
+        { col: 17, row: 9.5 },
       ],
       coins: [
         { col: 4, row: 8.5 },
