@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#38bdf8" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%232563eb'/><circle cx='16' cy='17' r='9' fill='%23fde68a'/><path d='M7 15a9 9 0 0 1 18 0z' fill='%23ef4444'/></svg>" />
+  <title>Super Critter Quest — iase.G. STUDIO</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app-shell">
+    <!-- Top HUD -->
+    <header id="hud" aria-label="Game HUD">
+      <div class="hud-top-row">
+        <div class="hud-badge hud-level" id="hud-level">LVL 1</div>
+        <div class="hud-badge hud-coins" id="hud-coins" aria-label="Coins">
+          <span class="coin-icon" aria-hidden="true">●</span>
+          <span id="coin-count">0</span>
+        </div>
+        <div class="hud-badge hud-status" id="hud-power">
+          <span id="power-indicator">Small</span>
+          <span id="key-indicator" class="key-pill hidden" title="Key collected">🔑 Key</span>
+        </div>
+        <div class="hud-actions">
+          <button id="btn-fullscreen" class="icon-btn" type="button" aria-label="Fullscreen" title="Fullscreen">⛶</button>
+          <button id="btn-sound" class="icon-btn" type="button" aria-label="Toggle Sound" title="Toggle Sound">🔊</button>
+          <button id="btn-restart" class="icon-btn" type="button" aria-label="Restart Level" title="Restart Level">↻</button>
+          <button id="btn-menu" class="icon-btn" type="button" aria-label="Level Select" title="Levels">☰</button>
+        </div>
+      </div>
+      <div class="hud-mission-bar" id="hud-mission">
+        <span class="mission-label">MISSION:</span>
+        <span id="mission-text">Collect coins &amp; reach the Flag!</span>
+      </div>
+    </header>
+
+    <!-- Main 9:16 Game Viewport -->
+    <main id="canvas-wrap">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Title / Level Select Overlay -->
+      <section id="overlay-menu" class="overlay active" aria-label="Game Menu">
+        <div class="modal-card menu-card">
+          <div class="studio-tag">iase.G. STUDIO</div>
+          <h1 class="game-title">Super Critter Quest</h1>
+          <p class="game-subtitle">Jump, Grow Big &amp; Solve Cozy Platform Puzzles!</p>
+
+          <div class="total-stats">
+            <span>Total Coins: <strong id="menu-total-coins">0</strong></span>
+            <span>Cleared: <strong id="menu-cleared-count">0/6</strong></span>
+          </div>
+
+          <div id="level-grid" class="level-grid" aria-label="Select Level"></div>
+
+          <div class="menu-footer">
+            <button id="btn-play-current" class="btn-primary" type="button">Play Level 1</button>
+            <div class="menu-links">
+              <a href="https://gochaiaseshvili-gif.github.io/privacy-policy.html" target="_blank" rel="noopener noreferrer" class="text-link">Privacy Policy</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level Complete Modal -->
+      <section id="overlay-win" class="overlay" aria-label="Level Complete">
+        <div class="modal-card win-card">
+          <div class="win-stars" aria-hidden="true">★ ★ ★</div>
+          <h2 id="win-title">Level Complete!</h2>
+          <p id="win-subtitle" class="modal-desc">Awesome job, Critter!</p>
+          <div class="win-stats">
+            <div class="stat-box">
+              <span class="stat-label">Level Coins</span>
+              <span class="stat-val" id="win-coins">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Total Coins</span>
+              <span class="stat-val" id="win-total-coins">0</span>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button id="btn-next-level" class="btn-primary" type="button">Next Level ▶</button>
+            <button id="btn-replay-level" class="btn-secondary" type="button">Replay</button>
+            <button id="btn-win-menu" class="btn-ghost" type="button">Level Select</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Quick Try Again Modal (Fall / Hazard) -->
+      <section id="overlay-fail" class="overlay" aria-label="Try Again">
+        <div class="modal-card fail-card">
+          <h2 id="fail-title">Oops!</h2>
+          <p id="fail-reason" class="modal-desc">You fell into a pit!</p>
+          <div class="modal-actions">
+            <button id="btn-try-again" class="btn-primary" type="button">Try Again ↻</button>
+            <button id="btn-fail-menu" class="btn-ghost" type="button">Levels</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Mobile Touch Controls -->
+    <footer id="controls" aria-label="Touch Controls">
+      <div class="dpad-group">
+        <button id="btn-left" class="ctrl-btn dir-btn" type="button" aria-label="Move Left">◀</button>
+        <button id="btn-right" class="ctrl-btn dir-btn" type="button" aria-label="Move Right">▶</button>
+      </div>
+      <div class="controls-hint">Arrow Keys / WASD + Space</div>
+      <div class="jump-group">
+        <button id="btn-jump" class="ctrl-btn jump-btn" type="button" aria-label="Jump">JUMP</button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
