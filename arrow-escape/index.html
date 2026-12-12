@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#FFFFFF" />
+  <title>New Arrow Escape</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top HUD -->
+    <header class="top-hud">
+      <div class="hud-left">
+        <button id="btn-back" class="icon-btn" aria-label="Level Select" title="Levels">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <div class="level-meta">
+          <span id="hud-level" class="level-title">Level 1</span>
+          <span id="hud-difficulty" class="diff-badge diff-easy">Easy</span>
+        </div>
+      </div>
+
+      <div class="hud-center" id="hud-hearts" aria-label="Lives">
+        <!-- 3 heart icons rendered by JS -->
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-restart" class="icon-btn" aria-label="Restart Level" title="Restart">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+            <polyline points="3 3 3 8 8 8"></polyline>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Quick Difficulty Selector -->
+    <nav class="difficulty-bar" aria-label="Difficulty">
+      <button class="diff-tab active" data-diff="easy" data-i18n="easy">Easy</button>
+      <button class="diff-tab" data-diff="medium" data-i18n="medium">Medium</button>
+      <button class="diff-tab" data-diff="hard" data-i18n="hard">Hard</button>
+    </nav>
+
+    <!-- Main Puzzle Board -->
+    <main class="board-stage">
+      <div id="board-bg-art" class="board-bg-art" aria-hidden="true"></div>
+      <canvas id="game-canvas"></canvas>
+    </main>
+
+    <!-- Bottom Controls -->
+    <footer class="bottom-bar">
+      <button id="btn-grid" class="tool-btn active" aria-label="Toggle Grid Dots" title="Toggle Grid">
+        <span class="hash-icon">#</span>
+        <span class="tool-label" data-i18n="grid">Grid</span>
+      </button>
+
+      <button id="btn-paint" class="tool-btn paint-btn" aria-label="Red Paint" title="Paint Arrow Red">
+        <span class="paint-dot" aria-hidden="true"></span>
+        <span class="tool-label" data-i18n="red">Red</span>
+        <span id="paint-badge" class="badge paint-badge">4</span>
+      </button>
+
+      <button id="btn-hint" class="tool-btn hint-btn" aria-label="Hint" title="Hint">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 18h6"></path>
+          <path d="M10 22h4"></path>
+          <path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2v.3h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"></path>
+        </svg>
+        <span class="tool-label" data-i18n="hint">Hint</span>
+        <span id="hint-badge" class="badge">5</span>
+      </button>
+
+      <button id="btn-settings" class="tool-btn icon-only-tool" aria-label="Settings" title="Settings">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </footer>
+
+    <!-- Level Select Overlay -->
+    <div id="levels-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Level Select">
+      <div class="overlay-card levels-card">
+        <div class="overlay-header">
+          <div>
+            <h1 class="brand-title">New Arrow Escape</h1>
+            <p class="brand-sub" data-i18n="brandSub">Tap arrows with a clear path to escape</p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button id="btn-open-gallery" class="gallery-pill-btn" data-i18n="gallery">Gallery</button>
+            <button id="btn-close-levels" class="icon-btn" aria-label="Close">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div id="levels-grid" class="levels-grid"></div>
+      </div>
+    </div>
+
+    <!-- Level Complete Modal -->
+    <div id="win-modal" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-icon success-icon">
+          <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+        <h2 id="win-title" class="modal-title">Level 1 Cleared!</h2>
+        <p class="modal-sub" data-i18n="winSub">Every arrow escaped cleanly.</p>
+        <div id="win-streak-badge" class="streak-pill hidden"></div>
+        <button id="btn-next-level" class="primary-btn" data-i18n="nextLevel">Next Level</button>
+      </div>
+    </div>
+
+    <!-- Out of Lives Modal -->
+    <div id="lose-modal" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-icon danger-icon">
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+          </svg>
+        </div>
+        <h2 class="modal-title" data-i18n="loseTitle">Level Ended (3 Mistakes)</h2>
+        <p class="modal-sub" data-i18n="loseSub">You made 3 mistakes. Watch a short ad for +1 chance or restart the level.</p>
+        <div class="modal-actions">
+          <button id="btn-watch-revive" class="primary-btn ad-btn" data-i18n="watchRevive">Watch Ad for +1 Chance</button>
+          <button id="btn-lose-restart" class="secondary-btn" data-i18n="restartLevel">Restart Level</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Out of Hints Modal -->
+    <div id="hint-modal" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-icon hint-icon">
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18h6"></path>
+            <path d="M10 22h4"></path>
+            <path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2v.3h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"></path>
+          </svg>
+        </div>
+        <h2 class="modal-title" data-i18n="hintModalTitle">Need a Hint?</h2>
+        <p class="modal-sub" data-i18n="hintModalSub">Watch a short ad to earn +1 hint and highlight the next valid move.</p>
+        <div class="modal-actions">
+          <button id="btn-watch-hint" class="primary-btn ad-btn" data-i18n="watchHint">Watch Ad for +1 Hint</button>
+          <button id="btn-close-hint-modal" class="secondary-btn" data-i18n="cancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Out of Red Paint Modal -->
+    <div id="paint-modal" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-icon danger-icon">
+          <span class="paint-dot large" aria-hidden="true"></span>
+        </div>
+        <h2 class="modal-title" data-i18n="paintModalTitle">Need Red Paint?</h2>
+        <p class="modal-sub" data-i18n="paintModalSub">Watch a short ad to earn +1 Red Paint and turn any stuck arrow red so it passes through everything.</p>
+        <div class="modal-actions">
+          <button id="btn-watch-paint" class="primary-btn ad-btn" data-i18n="watchPaint">Watch Ad for +1 Red Paint</button>
+          <button id="btn-close-paint-modal" class="secondary-btn" data-i18n="cancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Gallery Modal -->
+    <div id="gallery-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Gallery">
+      <div class="overlay-card levels-card">
+        <div class="overlay-header">
+          <div>
+            <h2 class="modal-title" data-i18n="gallery">Gallery</h2>
+            <p class="brand-sub" data-i18n="gallerySub">Clear levels to unlock every artwork</p>
+          </div>
+          <button id="btn-close-gallery" class="icon-btn" aria-label="Close Gallery">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+        <div id="gallery-grid" class="gallery-grid"></div>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-card settings-card">
+        <div class="overlay-header">
+          <h2 class="modal-title" data-i18n="settingsTitle">Settings</h2>
+          <button id="btn-close-settings" class="icon-btn" aria-label="Close Settings">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <div class="settings-list">
+          <label class="setting-row">
+            <span data-i18n="soundLabel">Sound Effects</span>
+            <input type="checkbox" id="toggle-sound" checked />
+          </label>
+          <label class="setting-row">
+            <span data-i18n="hapticsLabel">Vibration (Haptics)</span>
+            <input type="checkbox" id="toggle-haptics" checked />
+          </label>
+          <label class="setting-row">
+            <span data-i18n="gridLabel">Grid Dots (#)</span>
+            <input type="checkbox" id="toggle-grid-setting" checked />
+          </label>
+          <label class="setting-row">
+            <span data-i18n="langLabel">Language</span>
+            <select id="select-language" class="lang-select"></select>
+          </label>
+          <div class="setting-row">
+            <span data-i18n="themeLabel">Theme</span>
+            <div id="theme-swatches" class="theme-swatches">
+              <button type="button" class="theme-swatch active" data-theme="white" style="background:#FFFFFF" aria-label="Pure White"></button>
+              <button type="button" class="theme-swatch" data-theme="paper" style="background:#FAF6EE" aria-label="Warm Paper"></button>
+              <button type="button" class="theme-swatch" data-theme="mint" style="background:#D1FAE5" aria-label="Soft Mint"></button>
+              <button type="button" class="theme-swatch" data-theme="dark" style="background:#0F172A" aria-label="Midnight Dark"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-links">
+          <a href="https://gochaiaseshvili-gif.github.io/privacy-policy.html" target="_blank" rel="noopener noreferrer" class="text-link" data-i18n="privacyPolicy">Privacy Policy</a>
+          <button id="btn-ad-privacy" class="text-link-btn" data-i18n="adPrivacy">Ad Privacy Options</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Subtle Toast -->
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script src="js/i18n.js"></script>
+  <script src="js/level-generator.js"></script>
+  <script src="js/background-art.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/haptics.js"></script>
+  <script src="js/admob-hooks.js"></script>
+  <script src="js/canvas-board.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
