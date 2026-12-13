@@ -483,47 +483,121 @@
   }
 
   /**
-   * Draws a complete critter card at (x, y) with size (w, h).
+   * Draws a premium 3D-beveled, glossy critter cube at (x, y) with size (w, h).
    */
   function drawCard(ctx, value, x, y, w, h, opts = {}) {
     const tier = getTierConfig(value);
-    const radius = Math.min(16, w * 0.2);
+    const radius = Math.min(18, w * 0.23);
     const alpha = opts.alpha !== undefined ? opts.alpha : 1;
 
     ctx.save();
     ctx.globalAlpha = alpha;
 
-    // Subtle 3D bottom lip
-    const lip = Math.max(3, Math.round(h * 0.065));
+    const lip = Math.max(7, Math.round(h * 0.125));
+    const faceH = h - lip;
+
+    // 1. Soft ambient 3D drop shadow under the cube
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.48)';
+    ctx.shadowBlur = Math.max(7, w * 0.16);
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = Math.max(4, lip * 0.65);
     ctx.fillStyle = tier.border;
-    roundRectPath(ctx, x, y + lip, w, h - lip + 2, radius);
+    roundRectPath(ctx, x, y + lip, w, faceH, radius);
+    ctx.fill();
+    ctx.restore();
+
+    // 2. 3D extruded front/bottom wall with horizontal cylindrical shading
+    const wallGrad = ctx.createLinearGradient(x, y + faceH, x + w, y + h);
+    wallGrad.addColorStop(0, tier.border);
+    wallGrad.addColorStop(0.25, tier.bottom);
+    wallGrad.addColorStop(0.75, tier.border);
+    wallGrad.addColorStop(1, '#120d24');
+    ctx.fillStyle = wallGrad;
+    roundRectPath(ctx, x, y + lip, w, faceH, radius);
     ctx.fill();
 
-    // Main gradient body
-    const grad = ctx.createLinearGradient(x, y, x, y + h - lip);
-    grad.addColorStop(0, tier.top);
-    grad.addColorStop(1, tier.bottom);
-    ctx.fillStyle = grad;
-    roundRectPath(ctx, x, y, w, h - lip, radius);
+    // Deepen front wall slightly for clear contrast against top face
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+    roundRectPath(ctx, x, y + lip, w, faceH, radius);
     ctx.fill();
 
-    // Gloss highlight at top
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
-    roundRectPath(ctx, x + 3, y + 3, w - 6, (h - lip) * 0.24, radius * 0.7);
+    // 3. Main 3D top face with rich diagonal-vertical gradient + radial inner glow
+    const faceGrad = ctx.createLinearGradient(x, y, x + w * 0.2, y + faceH);
+    faceGrad.addColorStop(0, tier.top);
+    faceGrad.addColorStop(1, tier.bottom);
+    ctx.fillStyle = faceGrad;
+    roundRectPath(ctx, x, y, w, faceH, radius);
     ctx.fill();
 
-    // Critter character icon in upper-middle area
-    const iconScale = Math.min(w, h) / 62;
-    drawCritterIcon(ctx, value, x + w / 2, y + (h - lip) * 0.42, iconScale);
+    const radialGlow = ctx.createRadialGradient(
+      x + w * 0.35,
+      y + faceH * 0.3,
+      w * 0.05,
+      x + w * 0.5,
+      y + faceH * 0.5,
+      w * 0.72
+    );
+    radialGlow.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
+    radialGlow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = radialGlow;
+    roundRectPath(ctx, x, y, w, faceH, radius);
+    ctx.fill();
 
-    // Number pill at bottom of card
+    // Crisp outer contour so adjacent 3D cubes separate cleanly
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.lineWidth = 1.2;
+    roundRectPath(ctx, x, y, w, h, radius);
+    ctx.stroke();
+
+    // 4. Crisp 3D bevel: bright top-left rim + subtle dark bottom rim on top face
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.56)';
+    ctx.lineWidth = Math.max(1.5, w * 0.026);
+    roundRectPath(ctx, x + 1, y + 1, w - 2, faceH - 2, Math.max(4, radius - 1));
+    ctx.stroke();
+
+    // Glossy specular shine across upper third
+    const glossGrad = ctx.createLinearGradient(x, y, x, y + faceH * 0.4);
+    glossGrad.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+    glossGrad.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
+    ctx.fillStyle = glossGrad;
+    roundRectPath(ctx, x + 3, y + 2, w - 6, faceH * 0.36, Math.max(4, radius * 0.72));
+    ctx.fill();
+
+    // Specular corner glint dot
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(x + w * 0.18, y + faceH * 0.14, Math.max(2, w * 0.055), Math.max(1.2, w * 0.025), -0.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 5. Soft circular halo behind critter so it pops cleanly
+    const critterCx = x + w / 2;
+    const critterCy = y + faceH * 0.4;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.beginPath();
+    ctx.arc(critterCx, critterCy, Math.min(w, faceH) * 0.27, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Critter character icon
+    const iconScale = Math.min(w, faceH) / 62;
+    drawCritterIcon(ctx, value, critterCx, critterCy, iconScale);
+
+    // 6. Clean number pill at bottom of top face
     const digits = String(value).length;
-    const fontSize = Math.round(w * (digits >= 4 ? 0.23 : digits === 3 ? 0.27 : 0.31));
-    ctx.font = `800 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    const fontSize = Math.round(w * (digits >= 4 ? 0.21 : digits === 3 ? 0.25 : 0.29));
+    ctx.font = `900 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    const numY = y + (h - lip) * 0.79;
+    const numY = y + faceH * 0.81;
+    const pillW = Math.min(w * 0.78, Math.max(w * 0.44, digits * fontSize * 0.68 + 10));
+    const pillH = Math.max(14, fontSize * 1.18);
+    ctx.fillStyle = tier.badgeBg;
+    roundRectPath(ctx, x + (w - pillW) / 2, numY - pillH / 2, pillW, pillH, pillH / 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+    ctx.fillText(String(value), x + w / 2, numY + 1.2);
     ctx.fillStyle = tier.text;
     ctx.fillText(String(value), x + w / 2, numY);
 

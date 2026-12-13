@@ -7,28 +7,36 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>New Merge Critters 2048 — iase.G. STUDIO</title>
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="stylesheet" href="style.css?v=22" />
 </head>
 <body>
   <div id="app" class="app-shell">
     <!-- Top HUD -->
     <header class="top-bar">
       <div class="top-row">
-        <div class="hud-pill coin-pill" aria-label="Coins">
+        <button id="btn-coin-ad" class="hud-pill coin-pill" type="button" aria-label="Coins (+150 Ad)" title="Get +150 Coins">
           <span class="coin-icon" aria-hidden="true">🪙</span>
           <span id="coin-count" class="hud-value">300</span>
-        </div>
+          <span class="coin-plus">+</span>
+        </button>
 
         <div class="level-badge">
-          <span class="level-label">LEVEL <strong id="level-num">1</strong></span>
+          <span class="level-label"><span data-i18n="level">LEVEL</span> <strong id="level-num">1</strong></span>
         </div>
 
         <div class="top-actions">
+          <button id="btn-daily" class="icon-btn daily-btn" type="button" aria-label="Daily Gift" title="Daily Gift">
+            <span>🎁</span>
+            <span id="daily-dot" class="daily-dot hidden"></span>
+          </button>
+          <button id="btn-album" class="icon-btn" type="button" aria-label="Critter Album" title="Critter Album">
+            <span>🐾</span>
+          </button>
           <button id="btn-sound" class="icon-btn" type="button" aria-label="Toggle Sound" title="Sound">
             <span id="sound-icon">🔊</span>
           </button>
-          <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause Game" title="Pause">
-            <span>⏸️</span>
+          <button id="btn-pause" class="icon-btn" type="button" aria-label="Settings" title="Settings">
+            <span>⚙️</span>
           </button>
         </div>
       </div>
@@ -38,19 +46,6 @@
         <button type="button" class="top-diff-btn" data-diff="medium">Med · 256</button>
         <button type="button" class="top-diff-btn" data-diff="hard">Hard · 512</button>
       </div>
-
-      <div class="mission-bar" id="mission-bar-btn" title="Tap to change Target Number">
-        <div class="mission-info">
-          <span id="mission-diff-tag" class="mission-tag">EASY</span>
-          <span id="mission-text" class="mission-text">Create a 64 card</span>
-        </div>
-        <div class="mission-progress-wrap">
-          <div class="mission-progress-bar">
-            <div id="mission-progress-fill" class="mission-progress-fill" style="width: 0%;"></div>
-          </div>
-          <span id="mission-progress-text" class="mission-progress-text">0 / 1</span>
-        </div>
-      </div>
     </header>
 
     <!-- Main Game Board Canvas -->
@@ -59,8 +54,8 @@
 
       <!-- Booster Active Banner -->
       <div id="booster-banner" class="booster-banner hidden">
-        <span id="booster-banner-text">Tap any card on the board to smash it!</span>
-        <button id="btn-cancel-booster" class="btn-cancel-booster" type="button">Cancel</button>
+        <span id="booster-banner-text">Tap any tile on the board to smash it!</span>
+        <button id="btn-cancel-booster" class="btn-cancel-booster" type="button" data-i18n="cancel">Cancel</button>
       </div>
     </main>
 
@@ -68,33 +63,41 @@
     <footer class="bottom-bar">
       <div class="score-strip">
         <div class="score-chip">
-          <span class="slot-label">SCORE</span>
+          <span class="slot-label" data-i18n="score">SCORE</span>
           <span id="score-value" class="score-value">0</span>
         </div>
         <div class="hint-chip">
-          <span class="hint-text">Drag or tap matching tiles</span>
+          <span class="hint-text" data-i18n="hintDragTap">Drag or tap matching tiles</span>
         </div>
         <div class="score-chip score-chip-right">
-          <span class="slot-label">BEST</span>
+          <span class="slot-label" data-i18n="best">BEST</span>
           <span id="best-value" class="score-value best-highlight">0</span>
         </div>
       </div>
 
-      <div class="boosters-row">
-        <button id="btn-hammer" class="booster-btn" type="button">
-          <span class="booster-emoji">🔨</span>
-          <span class="booster-meta">
-            <span class="booster-name">Hammer</span>
-            <span class="booster-cost">🪙 150</span>
-          </span>
+      <div class="boosters-row boosters-four">
+        <button id="btn-undo" class="booster-btn booster-compact" type="button">
+          <span class="booster-emoji">↩️</span>
+          <span class="booster-name" data-i18n="undo">Undo</span>
+          <span class="booster-cost">FREE</span>
         </button>
 
-        <button id="btn-double" class="booster-btn" type="button">
+        <button id="btn-shuffle" class="booster-btn booster-compact" type="button">
+          <span class="booster-emoji">🔀</span>
+          <span class="booster-name" data-i18n="shuffle">Shuffle</span>
+          <span class="booster-cost">🪙 100</span>
+        </button>
+
+        <button id="btn-hammer" class="booster-btn booster-compact" type="button">
+          <span class="booster-emoji">🔨</span>
+          <span class="booster-name" data-i18n="hammer">Hammer</span>
+          <span class="booster-cost">🪙 150</span>
+        </button>
+
+        <button id="btn-double" class="booster-btn booster-compact" type="button">
           <span class="booster-emoji">✨</span>
-          <span class="booster-meta">
-            <span class="booster-name">x2 Upgrade</span>
-            <span class="booster-cost">🪙 200</span>
-          </span>
+          <span class="booster-name" data-i18n="doubleUpgrade">x2</span>
+          <span class="booster-cost">🪙 200</span>
         </button>
       </div>
 
@@ -105,22 +108,23 @@
 
     <!-- Pause / Settings Modal -->
     <div id="modal-pause" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
-      <div class="modal-card">
-        <h2 id="pause-title" class="modal-title">Game Settings</h2>
+      <div class="modal-card modal-has-close">
+        <button id="btn-close-menu" class="modal-close-btn" type="button" aria-label="Close">✕</button>
+        <h2 id="pause-title" class="modal-title" data-i18n="settingsTitle">Game Settings</h2>
         <p class="modal-subtitle">New Merge Critters 2048</p>
         <div class="modal-stats">
           <div class="stat-box">
-            <span class="stat-label">Level</span>
+            <span class="stat-label" data-i18n="levelStat">Level</span>
             <span id="pause-level" class="stat-val">1</span>
           </div>
           <div class="stat-box">
-            <span class="stat-label">Score</span>
+            <span class="stat-label" data-i18n="scoreStat">Score</span>
             <span id="pause-score" class="stat-val">0</span>
           </div>
         </div>
 
         <div class="settings-section">
-          <div class="settings-label">Difficulty Mode</div>
+          <div class="settings-label" data-i18n="diffModeLabel">Difficulty Mode</div>
           <div class="seg-group" id="diff-group">
             <button type="button" class="seg-btn" data-diff="easy">Easy (128+)</button>
             <button type="button" class="seg-btn" data-diff="medium">Med (256+)</button>
@@ -129,9 +133,9 @@
         </div>
 
         <div class="settings-section">
-          <div class="settings-label">Target Number</div>
+          <div class="settings-label" data-i18n="targetNumLabel">Target Number</div>
           <div class="target-grid" id="target-group">
-            <button type="button" class="target-btn" data-target="auto">Auto</button>
+            <button type="button" class="target-btn" data-target="auto" data-i18n="auto">Auto</button>
             <button type="button" class="target-btn" data-target="64">64</button>
             <button type="button" class="target-btn" data-target="128">128</button>
             <button type="button" class="target-btn" data-target="256">256</button>
@@ -142,12 +146,48 @@
           </div>
         </div>
 
-        <div class="modal-buttons">
-          <button id="btn-apply-settings" class="btn-primary" type="button">Apply &amp; Play</button>
-          <button id="btn-resume" class="btn-secondary" type="button">Resume</button>
-          <button id="btn-restart-level" class="btn-secondary" type="button">Restart Level</button>
-          <a class="btn-link" href="https://gochaiaseshvili-gif.github.io/privacy-policy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+        <div class="settings-section">
+          <div class="settings-label" data-i18n="themeLabel">Board Theme</div>
+          <div class="theme-grid" id="theme-group">
+            <button type="button" class="target-btn" data-theme="auto" data-i18n="themeAuto">Auto</button>
+            <button type="button" class="target-btn" data-theme="0" data-i18n="themeCosmic">Cosmic</button>
+            <button type="button" class="target-btn" data-theme="1" data-i18n="themeEmerald">Emerald</button>
+            <button type="button" class="target-btn" data-theme="2" data-i18n="themeSunset">Sunset</button>
+            <button type="button" class="target-btn" data-theme="3" data-i18n="themeOcean">Ocean</button>
+          </div>
         </div>
+
+        <div class="settings-section">
+          <div class="settings-label" data-i18n="langLabel">Language</div>
+          <select id="lang-select" class="lang-select" aria-label="Language"></select>
+        </div>
+
+        <div class="settings-row-inline">
+          <span class="settings-inline-label" data-i18n="vibrationLabel">Vibration</span>
+          <button id="btn-haptics" class="toggle-pill active" type="button">ON</button>
+        </div>
+
+        <div class="modal-buttons">
+          <button id="btn-apply-settings" class="btn-primary" type="button" data-i18n="applyPlay">Apply &amp; Play</button>
+          <button id="btn-resume" class="btn-secondary" type="button" data-i18n="resume">Resume</button>
+          <button id="btn-restart-level" class="btn-secondary" type="button" data-i18n="restartLevel">Restart Level</button>
+          <button id="btn-reset-lvl1" class="btn-secondary" type="button" data-i18n="newGameLvl1">New Game (Level 1)</button>
+          <div class="legal-links-row">
+            <button id="btn-ad-privacy" class="btn-link btn-link-btn" type="button" data-i18n="adPrivacy">Ad Privacy</button>
+            <span class="legal-dot">•</span>
+            <a class="btn-link" href="https://gochaiaseshvili-gif.github.io/privacy-policy.html" target="_blank" rel="noopener noreferrer" data-i18n="privacyPolicy">Privacy Policy</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Critter Album Modal -->
+    <div id="modal-album" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="album-title">
+      <div class="modal-card modal-has-close">
+        <button id="btn-close-album" class="modal-close-btn" type="button" aria-label="Close">✕</button>
+        <h2 id="album-title" class="modal-title" data-i18n="albumTitle">Critter Album</h2>
+        <p id="album-subtitle" class="modal-subtitle">5 / 11 Discovered</p>
+        <div id="album-grid" class="album-grid"></div>
       </div>
     </div>
 
@@ -155,14 +195,15 @@
     <div id="modal-level-complete" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="complete-title">
       <div class="modal-card modal-celebrate">
         <div class="celebrate-badge">🎉</div>
-        <h2 id="complete-title" class="modal-title">Level Complete!</h2>
+        <h2 id="complete-title" class="modal-title" data-i18n="winTitle">Level Complete!</h2>
         <p id="complete-desc" class="modal-subtitle">Awesome merges! You reached the goal.</p>
         <div class="reward-box">
-          <span class="reward-label">Reward Earned</span>
+          <span class="reward-label" data-i18n="rewardEarned">Reward Earned</span>
           <span id="complete-reward" class="reward-amount">+100 🪙</span>
         </div>
         <div class="modal-buttons">
-          <button id="btn-next-level" class="btn-primary" type="button">Next Level</button>
+          <button id="btn-double-reward" class="btn-ad" type="button" data-i18n="doubleReward">🎬 2x Coins (Ad)</button>
+          <button id="btn-next-level" class="btn-primary" type="button" data-i18n="nextLevel">Next Level</button>
         </div>
       </div>
     </div>
@@ -171,28 +212,34 @@
     <div id="modal-gameover" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
       <div class="modal-card">
         <div class="celebrate-badge">😿</div>
-        <h2 id="gameover-title" class="modal-title">No Moves Left</h2>
-        <p class="modal-subtitle">No matching pairs or boosters remain on the board.</p>
+        <h2 id="gameover-title" class="modal-title" data-i18n="loseTitle">No Moves Left</h2>
+        <p class="modal-subtitle" data-i18n="loseSub">No matching pairs or boosters remain on the board.</p>
         <div class="modal-stats">
           <div class="stat-box">
-            <span class="stat-label">Score</span>
+            <span class="stat-label" data-i18n="scoreStat">Score</span>
             <span id="gameover-score" class="stat-val">0</span>
           </div>
           <div class="stat-box">
-            <span class="stat-label">Best</span>
+            <span class="stat-label" data-i18n="bestStat">Best</span>
             <span id="gameover-best" class="stat-val">0</span>
           </div>
         </div>
         <div class="modal-buttons">
-          <button id="btn-retry-level" class="btn-primary" type="button">Try Again</button>
+          <button id="btn-revive-ad" class="btn-ad" type="button" data-i18n="reviveAd">🎬 Free Shuffle (Ad)</button>
+          <button id="btn-retry-level" class="btn-primary" type="button" data-i18n="tryAgain">Try Again</button>
         </div>
       </div>
     </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   </div>
 
-  <script src="js/audio.js?v=4"></script>
-  <script src="js/critters.js?v=4"></script>
-  <script src="js/levels.js?v=4"></script>
-  <script src="js/game.js?v=4"></script>
+  <script src="js/i18n.js?v=22"></script>
+  <script src="js/audio.js?v=22"></script>
+  <script src="js/ads.js?v=22"></script>
+  <script src="js/critters.js?v=22"></script>
+  <script src="js/levels.js?v=22"></script>
+  <script src="js/game.js?v=22"></script>
 </body>
 </html>
