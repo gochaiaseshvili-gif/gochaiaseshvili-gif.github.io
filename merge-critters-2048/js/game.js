@@ -464,14 +464,14 @@
     canvas.width = Math.round(viewW * dpr);
     canvas.height = Math.round(viewH * dpr);
 
-    const pad = 8;
+    const pad = 4;
     const availW = viewW - pad * 2;
     const availH = viewH - pad * 2;
 
-    cellGap = Math.max(8, Math.round(Math.min(availW, availH) * 0.032));
+    cellGap = Math.max(6, Math.round(Math.min(availW, availH) * 0.024));
     const maxTileByW = (availW - cellGap * (COLS - 1)) / COLS;
     const maxTileByH = (availH - cellGap * (ROWS - 1)) / ROWS;
-    tileSize = Math.floor(Math.min(maxTileByW, maxTileByH, 92));
+    tileSize = Math.floor(Math.min(maxTileByW, maxTileByH, 112));
 
     const totalW = COLS * tileSize + (COLS - 1) * cellGap;
     const totalH = ROWS * tileSize + (ROWS - 1) * cellGap;
