@@ -91,13 +91,20 @@
     suspendAudio();
 
     if (global.AndroidAds && typeof global.AndroidAds.showRewarded === 'function') {
+      let settled = false;
       global.__onRewardedEarned = function () {
+        if (settled) return;
+        settled = true;
         resumeAudio();
         global.__onRewardedEarned = null;
+        global.__onRewardedClosed = null;
         if (onRewarded) onRewarded();
       };
       global.__onRewardedClosed = function () {
+        if (settled) return;
+        settled = true;
         resumeAudio();
+        global.__onRewardedEarned = null;
         global.__onRewardedClosed = null;
         if (onCancel) onCancel();
       };
@@ -105,6 +112,8 @@
         global.AndroidAds.showRewarded(TEST_AD_UNITS.rewarded);
         return;
       } catch (_) {
+        global.__onRewardedEarned = null;
+        global.__onRewardedClosed = null;
         resumeAudio();
       }
     }
