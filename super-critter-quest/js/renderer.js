@@ -4,22 +4,44 @@
 
   const THEMES = {
     meadow: {
-      skyTop: "#38bdf8",
+      skyTop: "#0ea5e9",
       skyBottom: "#bae6fd",
       hillBack: "#86efac",
       hillFront: "#4ade80",
+      celestial: "sun",
+      stars: false,
     },
     sunset: {
-      skyTop: "#fb923c",
+      skyTop: "#ea580c",
       skyBottom: "#fde68a",
       hillBack: "#fdba74",
       hillFront: "#f97316",
+      celestial: "sun",
+      stars: false,
     },
     twilight: {
       skyTop: "#312e81",
       skyBottom: "#818cf8",
       hillBack: "#4338ca",
       hillFront: "#3730a3",
+      celestial: "moon",
+      stars: true,
+    },
+    canyon: {
+      skyTop: "#be123c",
+      skyBottom: "#fed7aa",
+      hillBack: "#fda4af",
+      hillFront: "#fb7185",
+      celestial: "sun",
+      stars: false,
+    },
+    starlight: {
+      skyTop: "#0f172a",
+      skyBottom: "#4c1d95",
+      hillBack: "#312e81",
+      hillFront: "#1e1b4b",
+      celestial: "moon",
+      stars: true,
     },
   };
 
@@ -68,6 +90,11 @@
       // 5. Switches
       for (const s of state.switches) {
         this._drawSwitch(ctx, s);
+      }
+
+      // 5.5. Springs
+      for (const sp of state.springs) {
+        this._drawSpring(ctx, sp);
       }
 
       // 6. Cracked Bricks
@@ -122,8 +149,48 @@
     }
 
     _drawBackground(ctx, viewW, viewH, camX, time, theme) {
+      // Twinkling stars for night/twilight themes
+      if (theme.stars) {
+        for (let i = 0; i < 24; i++) {
+          const sx = ((i * 73) % (viewW + 40));
+          const sy = 24 + ((i * 47) % 210);
+          const alpha = 0.35 + 0.55 * Math.abs(Math.sin(time * 2.2 + i));
+          ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, (i % 3 === 0 ? 2 : 1.3), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Sun or Moon
+      const celX = viewW - 65;
+      const celY = 62;
+      if (theme.celestial === "moon") {
+        ctx.fillStyle = "rgba(254, 240, 138, 0.2)";
+        ctx.beginPath();
+        ctx.arc(celX, celY, 34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.arc(celX, celY, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = theme.skyTop;
+        ctx.beginPath();
+        ctx.arc(celX + 8, celY - 5, 16, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = "rgba(253, 224, 71, 0.28)";
+        ctx.beginPath();
+        ctx.arc(celX, celY, 38, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(celX, celY, 22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       // Clouds
-      ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+      ctx.fillStyle = theme.stars ? "rgba(226, 232, 240, 0.28)" : "rgba(255, 255, 255, 0.85)";
       for (let i = 0; i < 6; i++) {
         const cx = ((i * 190 - camX * 0.18 + time * 8) % (viewW + 180)) - 90;
         const cy = 50 + (i % 3) * 48;
@@ -136,11 +203,20 @@
 
       // Back Hills
       ctx.fillStyle = theme.hillBack;
-      ctx.globalAlpha = 0.45;
+      ctx.globalAlpha = 0.5;
       for (let i = -1; i < 5; i++) {
-        const hx = ((i * 220 - camX * 0.25) % (viewW + 260)) - 110;
+        const hx = ((i * 220 - camX * 0.22) % (viewW + 260)) - 110;
         ctx.beginPath();
-        ctx.arc(hx + 110, viewH + 20, 140, Math.PI, 0);
+        ctx.arc(hx + 110, viewH + 20, 150, Math.PI, 0);
+        ctx.fill();
+      }
+      // Front Hills
+      ctx.fillStyle = theme.hillFront;
+      ctx.globalAlpha = 0.4;
+      for (let i = -1; i < 6; i++) {
+        const hx = ((i * 170 - camX * 0.38) % (viewW + 220)) - 80;
+        ctx.beginPath();
+        ctx.arc(hx + 85, viewH + 25, 105, Math.PI, 0);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
@@ -163,6 +239,21 @@
         ctx.fill();
         ctx.fillStyle = "#4ade80";
         ctx.fillRect(p.x + 4, p.y + 2, p.w - 8, 3);
+        // Decorative grass tufts & tiny flowers
+        for (let gx = p.x + 18; gx < p.x + p.w - 18; gx += 52) {
+          ctx.fillStyle = "#16a34a";
+          ctx.beginPath();
+          ctx.moveTo(gx, p.y);
+          ctx.lineTo(gx + 3, p.y - 6);
+          ctx.lineTo(gx + 6, p.y);
+          ctx.fill();
+          if (Math.floor(gx) % 104 === 18) {
+            ctx.fillStyle = "#fde047";
+            ctx.beginPath();
+            ctx.arc(gx + 16, p.y - 4, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
       } else if (p.kind === "wood") {
         ctx.fillStyle = "#b45309";
         drawRoundedRect(ctx, p.x, p.y, p.w, p.h, 6);
@@ -222,6 +313,29 @@
       ctx.fill();
       ctx.fillStyle = "rgba(255,255,255,0.4)";
       ctx.fillRect(s.x - 9, s.y - baseH - btnH + 2, 18, 2);
+    }
+
+    _drawSpring(ctx, sp) {
+      const squish = sp.bounceTimer > 0 ? Math.sin((sp.bounceTimer / 0.25) * Math.PI) * 6 : 0;
+      const topY = sp.y + squish;
+      // Base plate
+      ctx.fillStyle = "#334155";
+      drawRoundedRect(ctx, sp.x + 2, sp.y + 11, sp.w - 4, 5, 2);
+      ctx.fill();
+      // Coils
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(sp.x + 8, sp.y + 11);
+      ctx.lineTo(sp.x + 24, topY + 7);
+      ctx.lineTo(sp.x + 8, topY + 4);
+      ctx.stroke();
+      // Red/Gold bouncy cap
+      ctx.fillStyle = "#ef4444";
+      drawRoundedRect(ctx, sp.x, topY, sp.w, 7, 3);
+      ctx.fill();
+      ctx.fillStyle = "#fde047";
+      ctx.fillRect(sp.x + 4, topY + 1, sp.w - 8, 2);
     }
 
     _drawBrick(ctx, br, playerIsBig) {
@@ -468,6 +582,22 @@
       drawRoundedRect(ctx, -9 + legSwing, -8, 7, 8, 3);
       ctx.fill();
       drawRoundedRect(ctx, 2 - legSwing, -8, 7, 8, 3);
+      ctx.fill();
+
+      // Cute Critter Tail
+      ctx.fillStyle = "#f59e0b";
+      ctx.beginPath();
+      ctx.arc(-11, -11, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Fluttering Scarf
+      const scarfWave = Math.sin(time * 14) * 2.5;
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.moveTo(-6, -20);
+      ctx.quadraticCurveTo(-16, -21 + scarfWave, -20, -16 + scarfWave);
+      ctx.lineTo(-15, -13 + scarfWave);
+      ctx.closePath();
       ctx.fill();
 
       // Overalls Body

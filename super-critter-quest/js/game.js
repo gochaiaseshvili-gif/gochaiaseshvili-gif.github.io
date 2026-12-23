@@ -4,11 +4,12 @@
   const SAVE_KEY = "scq_progress_v1";
 
   const GRAVITY = 1650;
-  const MOVE_ACCEL = 1900;
-  const MOVE_FRICTION = 1700;
-  const MAX_SPEED = 215;
-  const JUMP_VEL_SMALL = -605;
-  const JUMP_VEL_BIG = -650;
+  const MOVE_ACCEL = 1950;
+  const MOVE_FRICTION = 1750;
+  const MAX_SPEED = 225;
+  const JUMP_VEL_SMALL = -665;
+  const JUMP_VEL_BIG = -710;
+  const SPRING_VEL = -880;
   const LOGICAL_H = 560;
 
   class Game {
@@ -383,6 +384,13 @@
           dir: 1,
           kind: h.kind,
         })),
+        springs: (def.springs || []).map((sp) => ({
+          x: sp.col * T + 4,
+          y: sp.row * T - 16,
+          w: 32,
+          h: 16,
+          bounceTimer: 0,
+        })),
         mushrooms: [],
         particles: [],
         popups: [],
@@ -503,6 +511,9 @@
       // Update Mystery block bounce timers
       for (const m of s.mysteries) {
         if (m.bumpTimer > 0) m.bumpTimer = Math.max(0, m.bumpTimer - dt);
+      }
+      for (const sp of s.springs) {
+        if (sp.bounceTimer > 0) sp.bounceTimer = Math.max(0, sp.bounceTimer - dt);
       }
 
       // Horizontal Movement
@@ -701,6 +712,19 @@
         }
       }
 
+      // Update Springs
+      for (const sp of s.springs) {
+        if (this._rectsOverlap(p, sp) && p.vy >= -40) {
+          p.y = sp.y - p.h;
+          p.vy = SPRING_VEL;
+          p.onGround = false;
+          sp.bounceTimer = 0.25;
+          global.SCQAudio.spring();
+          this._spawnParticles(sp.x + sp.w / 2, sp.y, "#fde047", 10, 140);
+          this._addPopup(sp.x + sp.w / 2, sp.y - 12, "BOING!", "#fde047");
+        }
+      }
+
       // Check Flag Goal
       const flagBox = { x: s.flag.x - 16, y: s.flag.y - 96, w: 38, h: 96 };
       if (this._rectsOverlap(p, flagBox)) {
@@ -843,7 +867,7 @@
       const isFinal = this.currentLevelIdx >= global.SCQLevels.LIST.length - 1;
       this.elWinTitle.textContent = isFinal ? "Quest Complete!" : "Level Complete!";
       this.elWinSubtitle.textContent = isFinal
-        ? "You cleared all 6 levels of Super Critter Quest!"
+        ? `You cleared all ${global.SCQLevels.LIST.length} levels of Super Critter Quest!`
         : `Cleared ${this.state.level.name}!`;
       this.elWinCoins.textContent = this.state.levelCoins;
       this.elWinTotalCoins.textContent = this.save.totalCoins;
