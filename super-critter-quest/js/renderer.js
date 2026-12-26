@@ -113,6 +113,51 @@
       stars: true,
       birds: false,
     },
+    sakura: {
+      skyTop: "#38bdf8",
+      skyMid: "#f9a8d4",
+      skyBottom: "#fff1f2",
+      mist: "rgba(255, 228, 230, 0.36)",
+      mountain: "#f472b6",
+      hillBack: "#f9a8d4",
+      hillFront: "#fb7185",
+      hillRim: "#ffe4e6",
+      grassTop: "#ec4899",
+      grassLight: "#fbcfe8",
+      grassDark: "#be185d",
+      stoneRim: "#fecdd3",
+      cloudTop: "rgba(255, 241, 242, 0.96)",
+      cloudShade: "rgba(249, 168, 212, 0.6)",
+      celestial: "sun",
+      sunColor: "#fef3c7",
+      sunCore: "#ffffff",
+      rayColor: "rgba(254, 240, 138, 0.16)",
+      stars: false,
+      birds: true,
+    },
+    aurora: {
+      skyTop: "#041625",
+      skyMid: "#0f2e47",
+      skyBottom: "#134e4a",
+      mist: "rgba(94, 234, 212, 0.18)",
+      mountain: "#0f3a4a",
+      hillBack: "#115e59",
+      hillFront: "#0d4a4c",
+      hillRim: "#99f6e4",
+      grassTop: "#14b8a6",
+      grassLight: "#99f6e4",
+      grassDark: "#0f766e",
+      stoneRim: "#a5f3fc",
+      cloudTop: "rgba(204, 251, 241, 0.24)",
+      cloudShade: "rgba(17, 94, 89, 0.22)",
+      celestial: "moon",
+      sunColor: "#fef9c3",
+      sunCore: "#ffffff",
+      rayColor: "rgba(94, 234, 212, 0.1)",
+      stars: true,
+      birds: false,
+      aurora: true,
+    },
   };
 
   function drawRoundedRect(ctx, x, y, w, h, r) {
@@ -309,6 +354,30 @@
             ctx.restore();
           }
         }
+      }
+
+      // Shimmering northern lights curtains for aurora theme
+      if (theme.aurora) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (let band = 0; band < 2; band++) {
+          const baseY = 115 + band * 45;
+          const g = ctx.createLinearGradient(0, baseY - 60, 0, baseY + 60);
+          g.addColorStop(0, "rgba(45, 212, 191, 0)");
+          g.addColorStop(0.5, band === 0 ? "rgba(52, 211, 153, 0.2)" : "rgba(168, 85, 247, 0.16)");
+          g.addColorStop(1, "rgba(45, 212, 191, 0)");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.moveTo(0, baseY + 60);
+          for (let x = 0; x <= viewW + 24; x += 24) {
+            const wy = baseY + Math.sin(x * 0.015 + time * (0.7 + band * 0.25) + band * 2) * 26;
+            ctx.lineTo(x, wy - 48);
+          }
+          ctx.lineTo(viewW + 24, baseY + 60);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
       }
 
       // Celestial Body (Sun with rotating god-rays OR Moon with dreamy halo)

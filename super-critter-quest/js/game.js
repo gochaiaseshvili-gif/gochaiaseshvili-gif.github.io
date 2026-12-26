@@ -57,7 +57,7 @@
       this.viewH = LOGICAL_H;
 
       this.save = this._loadSave();
-      this.currentLevelIdx = Math.min(this.save.unlocked - 1, global.SCQLevels.LIST.length - 1);
+      this.currentLevelIdx = Math.max(0, this.save.unlocked - 1);
       this.state = null;
       this.paused = true;
       this.lastTime = 0;
@@ -89,9 +89,13 @@
         const raw = localStorage.getItem(SAVE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
+          const cleared = Array.isArray(parsed.cleared) ? parsed.cleared : [];
+          const maxCleared = cleared.length ? Math.max(...cleared) : 0;
+          // Auto-unlock next level when new levels are added past a player's old max
+          const unlocked = Math.max(1, Number(parsed.unlocked) || 1, maxCleared + 1);
           return {
-            unlocked: Math.max(1, parsed.unlocked || 1),
-            cleared: Array.isArray(parsed.cleared) ? parsed.cleared : [],
+            unlocked,
+            cleared,
             totalCoins: Number(parsed.totalCoins) || 0,
           };
         }
@@ -164,12 +168,7 @@
       });
 
       this.btnNextLevel.addEventListener("click", () => {
-        const nextIdx = this.currentLevelIdx + 1;
-        if (nextIdx < global.SCQLevels.LIST.length) {
-          this.loadLevel(nextIdx, true);
-        } else {
-          this.showMenu();
-        }
+        this.loadLevel(this.currentLevelIdx + 1, true);
       });
 
       document.getElementById("btn-replay-level").addEventListener("click", () => {
@@ -274,11 +273,15 @@
 
     _renderMenu() {
       const total = global.SCQLevels.LIST.length;
+      const campaignCleared = this.save.cleared.filter((id) => id <= total).length;
+      const bonusCleared = this.save.cleared.filter((id) => id > total).length;
       this.elMenuTotalCoins.textContent = this.save.totalCoins;
-      this.elMenuCleared.textContent = `${this.save.cleared.length}/${total}`;
+      this.elMenuCleared.textContent = bonusCleared > 0
+        ? `${campaignCleared}/${total} +${bonusCleared}∞`
+        : `${campaignCleared}/${total}`;
 
-      const playIdx = Math.min(this.save.unlocked - 1, total - 1);
-      this.btnPlayCurrent.textContent = `Play Level ${playIdx + 1}`;
+      const playIdx = Math.max(0, this.save.unlocked - 1);
+      this.btnPlayCurrent.textContent = `Play Level ${playIdx + 1}${playIdx >= total ? " ∞" : ""}`;
       this.currentLevelIdx = playIdx;
 
       this.elLevelGrid.innerHTML = "";
@@ -359,6 +362,18 @@
           vx = (Math.random() - 0.5) * 12;
           vy = -8 - Math.random() * 12;
           size = 2.6 + Math.random() * 2.4;
+        } else if (theme === "sakura") {
+          kind = i % 4 === 0 ? "pollen" : "petal";
+          color = i % 3 === 0 ? "#fce7f3" : (i % 3 === 1 ? "#f9a8d4" : "#fbcfe8");
+          vx = 20 + Math.random() * 18;
+          vy = 16 + Math.random() * 16;
+          size = 3.2 + Math.random() * 2.4;
+        } else if (theme === "aurora") {
+          kind = i % 2 === 0 ? "starlight" : "firefly";
+          color = i % 3 === 0 ? "#5eead4" : (i % 3 === 1 ? "#a7f3d0" : "#e9d5ff");
+          vx = (Math.random() - 0.5) * 14;
+          vy = -6 - Math.random() * 12;
+          size = 2.6 + Math.random() * 2.4;
         }
 
         list.push({
@@ -378,7 +393,9 @@
 
     loadLevel(idx, startImmediately = true) {
       this.currentLevelIdx = idx;
-      const def = global.SCQLevels.LIST[idx];
+      const def = global.SCQLevels.getByIndex
+        ? global.SCQLevels.getByIndex(idx)
+        : global.SCQLevels.LIST[idx];
 
       this.state = {
         level: def,
@@ -627,7 +644,7 @@
       }
 
       // Shooting stars for night themes
-      if (s.level.theme === "twilight" || s.level.theme === "starlight") {
+      if (s.level.theme === "twilight" || s.level.theme === "starlight" || s.level.theme === "aurora") {
         s.shootingStarTimer -= dt;
         if (s.shootingStarTimer <= 0) {
           s.shootingStarTimer = 3.2 + Math.random() * 4.5;
@@ -1448,13 +1465,13 @@
       p.springSpinning = false;
       p.spinAngle = 0;
 
-      // Save progress right away
+      // Save progress right away & always unlock next level (including endless 13+!)
       const lvlId = s.level.id;
       this.save.totalCoins += s.levelCoins;
       if (!this.save.cleared.includes(lvlId)) {
         this.save.cleared.push(lvlId);
       }
-      if (lvlId >= this.save.unlocked && lvlId < global.SCQLevels.LIST.length) {
+      if (lvlId >= this.save.unlocked) {
         this.save.unlocked = lvlId + 1;
       }
       this._writeSave();
@@ -1515,14 +1532,20 @@
 
     _openWinModal() {
       const s = this.state;
-      const isFinal = this.currentLevelIdx >= global.SCQLevels.LIST.length - 1;
-      this.elWinTitle.textContent = isFinal ? "Quest Complete!" : "Level Complete!";
-      this.elWinSubtitle.textContent = isFinal
-        ? `You cleared all ${global.SCQLevels.LIST.length} levels of Super Critter Quest!`
-        : `Cleared ${s.level.name}!`;
+      const total = global.SCQLevels.LIST.length;
+      const isCampaignFinale = s.level.id === total;
+      const nextNum = s.level.id + 1;
+      this.elWinTitle.textContent = isCampaignFinale ? "Campaign Complete!" : "Level Complete!";
+      this.elWinSubtitle.textContent = isCampaignFinale
+        ? `All ${total} worlds cleared! Ready for Endless Level ${nextNum}?`
+        : s.level.isEndless
+          ? `Endless Stage ${s.level.id} — ${s.level.name} cleared!`
+          : `Cleared ${s.level.name}!`;
       this.elWinCoins.textContent = s.levelCoins;
       this.elWinTotalCoins.textContent = this.save.totalCoins;
-      this.btnNextLevel.textContent = isFinal ? "Back to Levels" : "Next Level ▶";
+      this.btnNextLevel.textContent = isCampaignFinale
+        ? `Bonus Level ${nextNum} ∞ ▶`
+        : `Next Level ${nextNum} ▶`;
 
       this.overlayWin.classList.add("active");
     }
