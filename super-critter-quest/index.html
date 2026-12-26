@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#38bdf8" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%232563eb'/><circle cx='16' cy='17' r='9' fill='%23fde68a'/><path d='M7 15a9 9 0 0 1 18 0z' fill='%23ef4444'/></svg>" />
   <title>Super Critter Quest — iase.G. STUDIO</title>
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=2" />
 </head>
 <body>
   <div id="app-shell">
@@ -48,7 +48,7 @@
 
           <div class="total-stats">
             <span>Total Coins: <strong id="menu-total-coins">0</strong></span>
-            <span>Cleared: <strong id="menu-cleared-count">0/6</strong></span>
+            <span>Cleared: <strong id="menu-cleared-count">0/8</strong></span>
           </div>
 
           <div id="level-grid" class="level-grid" aria-label="Select Level"></div>
@@ -65,7 +65,7 @@
       <!-- Level Complete Modal -->
       <section id="overlay-win" class="overlay" aria-label="Level Complete">
         <div class="modal-card win-card">
-          <div class="win-stars" aria-hidden="true">★ ★ ★</div>
+          <div class="win-stars" aria-hidden="true"><span>★</span><span>★</span><span>★</span></div>
           <h2 id="win-title">Level Complete!</h2>
           <p id="win-subtitle" class="modal-desc">Awesome job, Critter!</p>
           <div class="win-stats">
@@ -112,9 +112,9 @@
     </footer>
   </div>
 
-  <script src="js/audio.js"></script>
-  <script src="js/levels.js"></script>
-  <script src="js/renderer.js"></script>
-  <script src="js/game.js"></script>
+  <script src="js/audio.js?v=2"></script>
+  <script src="js/levels.js?v=2"></script>
+  <script src="js/renderer.js?v=2"></script>
+  <script src="js/game.js?v=2"></script>
 </body>
 </html>

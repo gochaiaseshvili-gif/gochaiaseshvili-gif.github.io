@@ -211,15 +211,16 @@ html, body {
 .modal-card {
   width: 100%;
   max-width: 360px;
-  background: var(--panel-bg);
+  background: rgba(255, 255, 255, 0.96);
   color: var(--text-main);
-  border-radius: 20px;
+  border-radius: 22px;
   padding: 20px 18px;
   text-align: center;
-  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   border: 3px solid #e2e8f0;
   max-height: 92%;
   overflow-y: auto;
+  animation: modal-pop 0.28s cubic-bezier(0.22, 1.28, 0.36, 1) both;
 }
 
 .studio-tag {
@@ -359,10 +360,26 @@ html, body {
 }
 
 .win-stars {
-  font-size: 28px;
+  font-size: 32px;
   color: #f59e0b;
   letter-spacing: 6px;
   margin-bottom: 4px;
+  text-shadow: 0 2px 6px rgba(245, 158, 11, 0.35);
+}
+
+.win-stars span {
+  display: inline-block;
+  animation: star-pop 0.45s cubic-bezier(0.2, 1.5, 0.35, 1) both;
+}
+
+.win-stars span:nth-child(2) {
+  animation-delay: 0.12s;
+  font-size: 38px;
+  transform-origin: center;
+}
+
+.win-stars span:nth-child(3) {
+  animation-delay: 0.24s;
 }
 
 .win-card h2,
@@ -490,4 +507,35 @@ html, body {
 .jump-btn.pressed,
 .jump-btn:active {
   box-shadow: 0 1px 0 #9a3412;
+}
+
+/* Micro-Interaction & Celebration Animations */
+@keyframes hud-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.22); filter: brightness(1.25); }
+  100% { transform: scale(1); }
+}
+
+@keyframes mission-flash {
+  0% { background: rgba(15, 23, 42, 0.85); border-color: rgba(56, 189, 248, 0.28); }
+  45% { background: rgba(22, 163, 74, 0.35); border-color: #4ade80; box-shadow: 0 0 16px rgba(74, 222, 128, 0.55); }
+  100% { background: rgba(15, 23, 42, 0.85); border-color: rgba(74, 222, 128, 0.5); }
+}
+
+@keyframes modal-pop {
+  0% { opacity: 0; transform: scale(0.86) translateY(14px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes star-pop {
+  0% { opacity: 0; transform: scale(0.2) rotate(-25deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+.hud-pop {
+  animation: hud-pop 0.3s cubic-bezier(0.25, 1.4, 0.35, 1);
+}
+
+.mission-flash {
+  animation: mission-flash 0.9s ease-out forwards;
 }
